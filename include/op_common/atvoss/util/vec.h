@@ -480,7 +480,6 @@ struct Divs : public ElemwiseBinaryOP<T, T, T> {
     __aicore__ inline Divs(T& dst, T& scalar0, T& scalar1, int count)
     {
         dst = scalar0 / scalar1;
-        ;
     }
 };
 
