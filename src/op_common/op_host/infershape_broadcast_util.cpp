@@ -132,5 +132,26 @@ ge::graphStatus InferShape4Broadcast(gert::InferShapeContext* context)
 
     return ge::GRAPH_SUCCESS;
 }
+
+ge::graphStatus Infershape4BroadcastByFrontInput(gert::InferShapeContext* context) {
+  OP_CHECK_IF(FRONT_N == 0,
+           OP_LOGE(context->GetNodeName(), "input num is zero error!"),
+           return ge::GRAPH_FAILED);
+  std::array<const gert::Shape*, FRONT_N> to_broadcast_shapes;
+  for (size_t i = 0; i < FRONT_N; i++) {
+    auto in_shape = context->GetInputShape(i);
+    OP_CHECK_NULL_WITH_CONTEXT(context, in_shape);
+    to_broadcast_shapes[i] = in_shape;
+  }
+  auto out_shape = context->GetOutputShape(0);
+  OP_CHECK_NULL_WITH_CONTEXT(context, out_shape);
+
+  OP_CHECK_IF(!BroadcastShape(to_broadcast_shapes.data(), FRONT_N, out_shape),
+           OP_LOGE(context->GetNodeName(), "BroadcastShape failed!"),
+           return ge::GRAPH_FAILED);
+
+  return ge::GRAPH_SUCCESS;
+}
+
 } // namespace Base
 } // namespace Ops

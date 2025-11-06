@@ -24,6 +24,8 @@ namespace Base {
 
 // Do infershape for OP which is single-input single-output and in-shape equal out-shape.
 OPBASE_API ge::graphStatus InferShape4Broadcast(gert::InferShapeContext* context);
+
+OPBASE_API ge::graphStatus Infershape4BroadcastByFrontInput(gert::InferShapeContext* context);
 }  // namespace Base
 } // namespace Ops
 
