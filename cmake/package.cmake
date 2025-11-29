@@ -1,5 +1,5 @@
 # ----------------------------------------------------------------------------
-# This program is free software, you can redistribute it and/or modify.
+# This program is free software, you can redistribute it and/or modify it.
 # Copyright (c) 2025 Huawei Technologies Co., Ltd.
 # This file is a part of the CANN Open Software.
 # Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
@@ -106,13 +106,27 @@ install(DIRECTORY ${opp_source}/
     OWNER_READ OWNER_WRITE
     GROUP_READ GROUP_EXECUTE
 )
+
+set(pkg_inc_src ${CMAKE_SOURCE_DIR}/pkg_inc)
+install(DIRECTORY ${pkg_inc_src}/
+    DESTINATION ops_base/pkg_inc
+    FILE_PERMISSIONS
+    OWNER_READ OWNER_WRITE
+    GROUP_READ GROUP_EXECUTE
+)
 install(TARGETS ops_base
         LIBRARY DESTINATION ops_base/lib)
 install(TARGETS aicpu_context
         ARCHIVE DESTINATION ops_base/lib/aicpu_common)
 install(TARGETS aicpu_nodedef
         ARCHIVE DESTINATION ops_base/lib/aicpu_common)
+install(TARGETS aicpu_context_host
+        ARCHIVE DESTINATION ops_base/lib/aicpu_common)
+install(TARGETS aicpu_nodedef_host
+        ARCHIVE DESTINATION ops_base/lib/aicpu_common)
 install(FILES ${PROTOBUF_STATIC_PKG_DIR}/lib/libbase_ascend_protobuf.a
+    DESTINATION ops_base/lib/aicpu_common)
+install(FILES ${PROTOBUF_HOST_STATIC_PKG_DIR}/lib/libhost_ascend_protobuf.a
     DESTINATION ops_base/lib/aicpu_common)
 
 # ============= CPack =============

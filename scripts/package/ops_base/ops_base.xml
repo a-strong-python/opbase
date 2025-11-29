@@ -27,8 +27,10 @@
         <file value="version.info" dst_path="."/>
     </file_info>
     <file_info copy_type="source" src_path="" dst_path="ops_base/include" install_path="$(TARGET_ENV)/include" install_type="all">
-        <file value="op_common" install_mod="550" entity="true" pkg_inner_softlink="ops_base/include/op_common"/>
         <file value="aicpu_common" install_mod="550" entity="true" pkg_inner_softlink="ops_base/include/aicpu_common"/>
+    </file_info>
+    <file_info copy_type="source" src_path="" dst_path="ops_base/pkg_inc" install_path="$(TARGET_ENV)/pkg_inc" install_type="all">
+        <file value="op_common" install_mod="550" entity="true" pkg_inner_softlink="ops_base/pkg_inc/op_common"/>
     </file_info>
     <file_info value="ops_base_lib" copy_type="delivery" src_path="" dst_path="ops_base/lib" install_path="$(TARGET_ENV)/lib64" install_mod="440">
         <file value="libops_base.so" file_type="shared" pkg_inner_softlink="ops_base/lib64/libops_base.so"/>
@@ -37,6 +39,9 @@
         <file value="libaicpu_context.a" file_type="shared" pkg_inner_softlink="ops_base/lib64/libaicpu_context.a"/>
         <file value="libaicpu_nodedef.a" file_type="shared" pkg_inner_softlink="ops_base/lib64/libaicpu_nodedef.a"/>
         <file value="libbase_ascend_protobuf.a" file_type="shared" pkg_inner_softlink="ops_base/lib64/libbase_ascend_protobuf.a"/>
+        <file value="libaicpu_context_host.a" file_type="shared" pkg_inner_softlink="ops_base/lib64/libaicpu_context_host.a"/>
+        <file value="libaicpu_nodedef_host.a" file_type="shared" pkg_inner_softlink="ops_base/lib64/libaicpu_nodedef_host.a"/>
+        <file value="libhost_ascend_protobuf.a" file_type="shared" pkg_inner_softlink="ops_base/lib64/libhost_ascend_protobuf.a"/>
     </file_info>
     <block_info dependtree="false" dst_path="ops_base" block_conf_path="ascend">
         <block name="EngineeringCommon"/>
@@ -48,10 +53,12 @@
         <path value="ops_base/bin"/>
         <path value="ops_base/lib64"/>
         <path value="ops_base/include"/>
+        <path value="ops_base/pkg_inc"/>
     </dir_info>
     <dir_info value="ops_base" install_path="" install_mod="550" install_type="all">
         <path value="$(TARGET_ENV)/include"/>
-        <path value="$(TARGET_ENV)/include/op_common"/>
         <path value="$(TARGET_ENV)/include/aicpu_common"/>
+        <path value="$(TARGET_ENV)/pkg_inc"/>
+        <path value="$(TARGET_ENV)/pkg_inc/op_common"/>
     </dir_info>
 </config>

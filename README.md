@@ -8,11 +8,11 @@
 
 opbase是[CANN](https://hiascend.com/software/cann) （Compute Architecture for Neural Networks）算子库中提供算子公共能力的基础框架库，涵盖了op_common基础框架和公共依赖项。
 
-<img src="docs/figures/architecture.png" alt="架构图"  width="750px" height="400px">
+<img src="docs/figures/architecture.png" alt="架构图"  width="700px" height="320px">
 
 ## 🔍目录结构
 
-关键目录如下：
+关键目录如下，详细目录介绍参见[项目目录](./docs/context/dir_structure.md)。
 
 ```
 ├── aicpu_common                   # aicpu公共函数实现
@@ -21,13 +21,15 @@ opbase是[CANN](https://hiascend.com/software/cann) （Compute Architecture for 
 ├── CMakeLists.txt                 # 算子编译配置文件
 ├── docs                           # 项目文档介绍
 ├── include                        # 项目公共头文件      
-│   ├── aicpu_common               # aicpu公共函数头文件        
-│   └── op_common                  # op_commo源码头文件
+│   └── aicpu_common               # aicpu公共函数头文件        
 ├── LICENSE
-├── op_common                      # op_commo源码实现
-│   ├── atvoss
-│   ├── log
-│   └── op_host
+├── pkg_inc                        # 项目公共头文件            
+│   └── op_common                  # op_common源码头文件
+├── src
+│   └── op_common                  # op_common源码实现
+│       ├── atvoss
+│       ├── log
+│       └── op_host
 ├── README.md
 ├── requirements.txt               # 项目依赖的第三方软件包
 ├── scripts                        # 项目脚本文件存放目录
