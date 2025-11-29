@@ -256,3 +256,4 @@ OPBASE_API std::string ToString(const gert::Shape& shape);
 } // namespace Base
 } // namespace Ops
 #endif // OP_COMMON_LOG_LOG_H
+
