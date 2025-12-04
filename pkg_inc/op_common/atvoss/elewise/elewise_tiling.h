@@ -52,6 +52,11 @@ struct OPBASE_API ElewiseTilingParams {
     std::map<uint64_t, ComputeParams> computeMap;
 };
 
+struct OPBASE_API ElewiseCompileInfo {
+    uint64_t coreNum = 0;
+    uint64_t ubSize = 0;
+};
+
 struct OPBASE_API ElewiseTilingData {
     uint64_t innerKey;
     int64_t dim0;
