@@ -12,6 +12,9 @@
 #define OP_API_OP_API_COMMON_INC_OPDEV_PLATFORM_H
 
 #include <string>
+
+#include "platform/soc_spec.h"
+
 #include "aclnn/aclnn_base.h"
 #include "graph/ascend_string.h"
 #include "platform/platform_info.h"
@@ -83,6 +86,8 @@ public:
     bool Valid() const;
 
     bool GetFftsPlusMode() const;
+
+    NpuArch GetCurNpuArch() const;
 
     fe::PlatFormInfos *GetPlatformInfos() const;
 
