@@ -14,7 +14,7 @@
 #include <cstdint>
 #include <unistd.h>
 
-#include "toolchain/slog.h"
+#include "dlog_pub.h"
 
 namespace aicpu {
 inline int64_t GetTid()
