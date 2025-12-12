@@ -48,9 +48,12 @@ if(BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG)
         ${OPS_BASE_INCLUDE}
         ${OPS_BASE_INCLUDE}/op_common
         ${ASCEND_HOME_PATH}/include
+        ${ASCEND_HOME_PATH}/include/external
         ${ASCEND_HOME_PATH}/include/base
         ${ASCEND_HOME_PATH}/include/toolchain
+        ${ASCEND_HOME_PATH}/pkg_inc
         ${ASCEND_HOME_PATH}/pkg_inc/base
+        ${ASCEND_HOME_PATH}/pkg_inc/aicpu/aicpu_schedule
     )
 
     add_library(ops_base SHARED ${OPS_BASE_SRC})

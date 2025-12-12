@@ -13,8 +13,8 @@
 #include <map>
 #include <memory>
 
-#include "aicpu_task_struct.h"
-#include "cce/fwk_adpt_struct.h"
+#include "aicpu/aicpu_task_struct.h"
+#include "aicpu/fwk_adpt_struct.h"
 #include "cpu_context.h"
 #include "cpu_node_def.h"
 #include "kernel_cache.h"
