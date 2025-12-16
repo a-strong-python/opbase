@@ -28,7 +28,7 @@ set(CMAKE_CXX_COMPILER_ ${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-g++)
 set(CMAKE_C_COMPILER_ ${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-gcc)
 
 if (BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY)
-set(REQ_URL "https://gitcode.com/cann-src-third-party/protobuf/releases/download/v3.13.0/protobuf-3.13.0.tar.gz")
+  set(REQ_URL "https://gitcode.com/cann-src-third-party/protobuf/releases/download/v25.1/protobuf-25.1.tar.gz")
 
   # 下载/解压 protobuf 源码
   ExternalProject_Add(protobuf_src
