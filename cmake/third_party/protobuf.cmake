@@ -27,19 +27,43 @@ set(PROTOBUF_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack")
 set(CMAKE_CXX_COMPILER_ ${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-g++)
 set(CMAKE_C_COMPILER_ ${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-gcc)
 
+set(SOURCE_DIR ${PROTOBUF_SRC_DIR})
+set(PROTOBUF_PATH ${OPEN_SOURCE_DIR}/protobuf)
+set(ABSEIL_PATH ${OPEN_SOURCE_DIR}/abseil-cpp)
+
 if (BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY)
   set(REQ_URL "https://gitcode.com/cann-src-third-party/protobuf/releases/download/v25.1/protobuf-25.1.tar.gz")
+  set(ABS_REQ_URL "https://gitcode.com/cann-src-third-party/abseil-cpp/releases/download/20230802.1/abseil-cpp-20230802.1.tar.gz")
 
-  # 下载/解压 protobuf 源码
-  ExternalProject_Add(protobuf_src
-      URL               ${REQ_URL}
-      DOWNLOAD_DIR      ${PROTOBUF_DL_DIR}
-      SOURCE_DIR        ${PROTOBUF_SRC_DIR}
-      PATCH_COMMAND patch -p1 < ${CMAKE_CURRENT_SOURCE_DIR}/cmake/third_party/protobuf_patch
-      CONFIGURE_COMMAND ""
-      BUILD_COMMAND ""
-      INSTALL_COMMAND ""
+  ExternalProject_Add(protobuf_src_dl
+    URL               ${REQ_URL}
+    DOWNLOAD_DIR      ${PROTOBUF_DL_DIR}/
+    DOWNLOAD_NO_EXTRACT 1
+    CONFIGURE_COMMAND ""
+    BUILD_COMMAND ""
+    INSTALL_COMMAND ""
   )
+
+  ExternalProject_Add(abseil_src_dl
+    URL               ${ABS_REQ_URL}
+    DOWNLOAD_DIR      ${PROTOBUF_DL_DIR}/abseil-cpp/
+    DOWNLOAD_NO_EXTRACT 1
+    CONFIGURE_COMMAND ""
+    BUILD_COMMAND ""
+    INSTALL_COMMAND ""
+  )
+
+ ExternalProject_Add(protobuf_src
+    DOWNLOAD_COMMAND ""
+    COMMAND tar -zxf ${PROTOBUF_DL_DIR}/protobuf-25.1.tar.gz --strip-components 1 -C ${SOURCE_DIR}
+    COMMAND tar -zxf ${PROTOBUF_DL_DIR}/abseil-cpp/abseil-cpp-20230802.1.tar.gz --strip-components 1 -C ${SOURCE_DIR}/third_party/abseil-cpp
+    PATCH_COMMAND cd ${SOURCE_DIR} && patch -p1 < ${CMAKE_CURRENT_SOURCE_DIR}/cmake/third_party/protobuf_25.1_change_version.patch && cd ${SOURCE_DIR}/third_party/abseil-cpp && patch -p1 < ${CMAKE_CURRENT_SOURCE_DIR}/cmake/third_party/protobuf-hide_absl_symbols.patch
+    CONFIGURE_COMMAND ""
+    BUILD_COMMAND ""
+    INSTALL_COMMAND ""
+  )
+
+  add_dependencies(protobuf_src protobuf_src_dl abseil_src_dl)
 
   # 使用宿主机环境生成host_protoc
   set(PROTOBUF_HOST_DIR ${CMAKE_BINARY_DIR}/protobuf_host)
