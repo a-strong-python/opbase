@@ -9,11 +9,7 @@
 # ----------------------------------------------------------------------------
 
 set(MAKESELF_NAME "makeself")
-if (BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY)
-    set(MAKESELF_PATH "${CMAKE_BINARY_DIR}/${MAKESELF_NAME}")
-else()
-    set(MAKESELF_PATH "${OPEN_SOURCE_DIR}/${MAKESELF_NAME}")
-endif()
+set(MAKESELF_PATH ${OPEN_SOURCE_DIR}/${MAKESELF_NAME})
 
 if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
@@ -33,18 +29,12 @@ if (NOT EXISTS "${MAKESELF_PATH}/makeself-header.sh" OR NOT EXISTS "${MAKESELF_P
         SOURCE_DIR "${MAKESELF_PATH}"  # 直接解压到此目录
     )
     FetchContent_MakeAvailable(${MAKESELF_NAME})
-    execute_process(
-        COMMAND chmod 700 "${CMAKE_BINARY_DIR}/makeself/makeself.sh"
-        COMMAND chmod 700 "${CMAKE_BINARY_DIR}/makeself/makeself-header.sh"
-        RESULT_VARIABLE CHMOD_RESULT
-        ERROR_VARIABLE CHMOD_ERROR
-    )
-else()
-    execute_process(
-        COMMAND cp -fr ${MAKESELF_PATH} ${CMAKE_BINARY_DIR}
-        COMMAND chmod 700 "${CMAKE_BINARY_DIR}/makeself/makeself.sh"
-        COMMAND chmod 700 "${CMAKE_BINARY_DIR}/makeself/makeself-header.sh"
-        RESULT_VARIABLE CHMOD_RESULT
-        ERROR_VARIABLE CHMOD_ERROR
-        )
 endif()
+
+execute_process(
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${MAKESELF_PATH}" "${CMAKE_BINARY_DIR}/makeself"
+    COMMAND chmod 700 "${CMAKE_BINARY_DIR}/makeself/makeself.sh"
+    COMMAND chmod 700 "${CMAKE_BINARY_DIR}/makeself/makeself-header.sh"
+    RESULT_VARIABLE CHMOD_RESULT
+    ERROR_VARIABLE CHMOD_ERROR
+)
