@@ -12,11 +12,12 @@ if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
 endif()
 
-if (BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY)
-  set(REQ_URL "https://gitcode.com/cann-src-third-party/eigen/releases/download/3.4.0/eigen-3.4.0.tar.gz")
-else()
+if (IS_DIRECTORY "${OPEN_SOURCE_DIR}/eigen")
   set(REQ_URL "${OPEN_SOURCE_DIR}/eigen")
+else()
+  set(REQ_URL "https://gitcode.com/cann-src-third-party/eigen/releases/download/3.4.0/eigen-3.4.0.tar.gz")
 endif()
+
 include(ExternalProject)
 ExternalProject_Add(external_eigen
   URL               ${REQ_URL}
