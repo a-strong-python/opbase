@@ -26,12 +26,17 @@ set(PROTOBUF_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack")
 # 使用设备端工具链生成 ascend_protobuf_static
 set(CMAKE_CXX_COMPILER_ ${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-g++)
 set(CMAKE_C_COMPILER_ ${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-gcc)
-
 set(SOURCE_DIR ${PROTOBUF_SRC_DIR})
-set(PROTOBUF_PATH ${OPEN_SOURCE_DIR}/protobuf)
+
+if (EXISTS ${OPEN_SOURCE_DIR}/protobuf/protobuf-all-25.1.tar.gz)
+    set(PROTOBUF_PATH ${OPEN_SOURCE_DIR}/protobuf/protobuf-all-25.1.tar.gz)
+else ()
+    set(PROTOBUF_PATH ${OPEN_SOURCE_DIR}/protobuf/protobuf-25.1.tar.gz)
+endif ()
+
 set(ABSEIL_PATH ${OPEN_SOURCE_DIR}/abseil-cpp)
 
-if(NOT EXISTS "${PROTOBUF_PATH}/protobuf-all-25.1.tar.gz" OR NOT EXISTS "${ABSEIL_PATH}/abseil-cpp-20230802.1.tar.gz")
+if(NOT EXISTS "${PROTOBUF_PATH}" OR NOT EXISTS "${ABSEIL_PATH}/abseil-cpp-20230802.1.tar.gz")
   set(REQ_URL "https://gitcode.com/cann-src-third-party/protobuf/releases/download/v25.1/protobuf-25.1.tar.gz")
   set(ABS_REQ_URL "https://gitcode.com/cann-src-third-party/abseil-cpp/releases/download/20230802.1/abseil-cpp-20230802.1.tar.gz")
 
@@ -70,7 +75,7 @@ else()
   set(SOURCE_DIR ${PROTOBUF_SRC_DIR})
   ExternalProject_Add(protobuf_src
       DOWNLOAD_COMMAND ""
-      COMMAND tar -zxf ${PROTOBUF_PATH}/protobuf-all-25.1.tar.gz --strip-components 1 -C ${SOURCE_DIR}
+      COMMAND tar -zxf ${PROTOBUF_PATH} --strip-components 1 -C ${SOURCE_DIR}
       COMMAND tar -zxf ${ABSEIL_PATH}/abseil-cpp-20230802.1.tar.gz --strip-components 1 -C ${SOURCE_DIR}/third_party/abseil-cpp
       PATCH_COMMAND cd ${SOURCE_DIR} && patch -p1 < ${TOP_DIR}/cmake/function/protobuf_25.1_change_version.patch && cd ${SOURCE_DIR}/third_party/abseil-cpp && patch -p1 < ${TOP_DIR}/cmake/function/protobuf-hide_absl_symbols.patch
       CONFIGURE_COMMAND ""
