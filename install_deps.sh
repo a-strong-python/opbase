@@ -124,24 +124,32 @@ install_python() {
 
 install_gcc() {
     # gcc版本号>=7.3.0
-    echo -e "\n==== 检查GCC ===="
+    echo -e "\n==== 检查GCC/G++ ===="
     local req_ver="7.3.0"
     local curr_ver=""
-
+    local need_install=false
     if command -v gcc &> /dev/null; then
         curr_ver=$(gcc --version | awk '/^gcc/ {print $4}')
-    elif command -v g++ &> /dev/null; then
+        echo "当前GCC版本: $curr_ver"
+        if version_ge "$curr_ver" "$req_ver"; then
+            echo "GCC版本满足要求（$curr_ver）"
+        else
+            need_install=true
+        fi
+    fi
+    if command -v g++ &> /dev/null; then
         curr_ver=$(g++ --version | awk '/^g\+\+/ {print $4}')
-    else
-        curr_ver="0.0.0"
+        echo "当前G++版本: $curr_ver"
+        if version_ge "$curr_ver" "$req_ver"; then
+            echo "G++版本满足要求（$curr_ver）"
+        else
+            need_install=true
+        fi
     fi
-    echo "当前GCC版本: $curr_ver"
-    if version_ge "$curr_ver" "$req_ver"; then
-        echo "GCC版本满足要求（$curr_ver）"
-        return
+    if [[ $need_install == false ]]; then
+        return 
     fi
-
-    echo "安装GCC..."
+    echo "安装GCC、G++..."
     case "$OS" in
         debian)
             run_command sudo $PKG_MANAGER update
