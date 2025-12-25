@@ -142,6 +142,10 @@ public:
     // 调用端必须保证不多线程调用
     aclnnStatus IndvHcclWrapperInit(const char *loadSoPath, const bool needLoadDavidHcclApi)
     {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (hasInit) {
+            return OK;
+        }
         hcclAllocComResourceByTilingHandle = nullptr;
         hcclGetAicpuOpStreamAndNotifyHandle = nullptr;
         hcomGetCommHandleByGroupHandle = nullptr;
@@ -154,6 +158,7 @@ public:
         if(needLoadDavidHcclApi) {
             NNOPBASE_ASSERT_OK_RETVAL(LoadDavidHcclFunctions());
         }
+        hasInit = true;
         return OK;
     }
 
@@ -274,6 +279,8 @@ private:
     HcomGetCommHandleByGroupFunc hcomGetCommHandleByGroupHandle = nullptr;
     HcclGetCcuTaskInfoFunc hcclGetCcuTaskInfoHandle = nullptr;
     HcclGetRankIdFunc hcclGetRankIdHandle = nullptr;
+    std::mutex mutex_;
+    bool hasInit = false;
 };
 
 class NnopbaseSoLoader {
