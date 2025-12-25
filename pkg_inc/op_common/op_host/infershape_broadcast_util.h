@@ -16,6 +16,7 @@
 #ifndef OP_COMMON_OP_HOST_INFERSHAPE_BROADCAST_UTIL_H
 #define OP_COMMON_OP_HOST_INFERSHAPE_BROADCAST_UTIL_H
 
+#include <stddef.h>
 #include "exe_graph/runtime/infer_shape_context.h"
 #include "op_common/op_host/util/opbase_export.h"
 
