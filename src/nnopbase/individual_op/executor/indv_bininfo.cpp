@@ -419,7 +419,7 @@ aclnnStatus NnopbaseGenMemsetInfo(NnopbaseBinInfo *binInfo, const std::string &o
     std::string memsetBasePath = oppPath + NNOPBASE_MEMSET_DEFAULT_PATH + socVersion + "/ops_legacy";
     const std::string memsetDirPathV2 = memsetBasePath + NNOPBASE_MEMSET_JSON_PATH;
     nlohmann::json memsetJsonInfo;
-    if(NnopbaseReadJsonConfig(memsetDirPathV2, memsetJsonInfo) != OK) {
+    if (NnopbaseReadJsonConfig(memsetDirPathV2, memsetJsonInfo) != OK) {
         OP_LOGW("Read %s failed, trying another path.", memsetDirPathV2.c_str());
         memsetBasePath = oppPath + NNOPBASE_MEMSET_DEFAULT_PATH + socVersion;
         std::string memsetDirPath = memsetBasePath + NNOPBASE_MEMSET_JSON_PATH;
