@@ -24,7 +24,7 @@
 
 - 依赖abseil-cpp
 
-下载[abseil-cpp](https://gitcode.com/cann-src-third-party/abseil-cpp/releases/download/20230802.1/abseil-cpp-20230802.1.tar.gz)，并将`bseil-cpp-20230802.1.tar.gz`存放到`${cann_3rd_lib_path}/abseil-cpp`目录下，无需自行解压。若无该目录请自行创建。
+下载[abseil-cpp](https://gitcode.com/cann-src-third-party/abseil-cpp/releases/download/20230802.1/abseil-cpp-20230802.1.tar.gz)，并将`abseil-cpp-20230802.1.tar.gz`存放到`${cann_3rd_lib_path}/abseil-cpp`目录下，无需自行解压。若无该目录请自行创建。
 
 ## 离线编译
 编译opbase包时，需增加--cann_3rd_lib_path配置选项并指定路径，命令如下：
