@@ -13,6 +13,7 @@
 #include <fstream>
 #include "utils/file_faker.h"
 #include "runtime/runtime/kernel.h"
+#include "mockcpp/mockcpp.hpp"
 
 class NnopbaseKernelLaunchUt : public testing::Test {
 protected:
