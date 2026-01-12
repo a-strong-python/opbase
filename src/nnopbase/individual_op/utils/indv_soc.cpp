@@ -33,7 +33,6 @@ IndvSoc::IndvSoc(void)
 void IndvSoc::Init(void)
 {
     socVersion = GetCurrentSocVersionInternal();
-    longSocVersion = GetCurrentSocLongVersionInternal();
     isInit = true;
 }
 
