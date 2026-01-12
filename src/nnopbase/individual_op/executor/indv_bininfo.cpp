@@ -37,10 +37,10 @@ NnopbaseChar *NnopbaseGetmmErrorMsg()
     return mmGetErrorFormatMessage(mmGetErrorCode(), &errBuf[0], NNOPBASE_MAX_ERROR_STRLEN);
 }
 
-static uint32_t NnopbaseGetBinaryMagic(const bool is19x1, NnopbaseBinInfo *binInfo)
+static uint32_t NnopbaseGetBinaryMagic(const bool useCoreTypeMagic, NnopbaseBinInfo *binInfo)
 {
     OP_LOGI("Get bin core type is %d.", binInfo->coreType);
-    if (!is19x1) {
+    if (!useCoreTypeMagic) {
         return RT_DEV_BINARY_MAGIC_ELF;
     }
 
@@ -60,11 +60,11 @@ static uint32_t NnopbaseGetBinaryMagic(const bool is19x1, NnopbaseBinInfo *binIn
     }
 }
 
-aclnnStatus NnopbaseAclrtBinaryLoad(const bool is19x1, NnopbaseBinInfo *binInfo, int32_t deviceId)
+aclnnStatus NnopbaseAclrtBinaryLoad(const bool useCoreTypeMagic, NnopbaseBinInfo *binInfo, int32_t deviceId)
 {
     aclrtBinaryLoadOption aclrtBinaryLoadOp = aclrtBinaryLoadOption {
         .type = ACL_RT_BINARY_LOAD_OPT_LAZY_MAGIC,
-        .value = aclrtBinaryLoadOptionValue {.magic = NnopbaseGetBinaryMagic(is19x1, binInfo)}
+        .value = aclrtBinaryLoadOptionValue {.magic = NnopbaseGetBinaryMagic(useCoreTypeMagic, binInfo)}
     };
 
     aclrtBinaryLoadOptions aclrtBinaryLoadOpts = aclrtBinaryLoadOptions {
@@ -541,9 +541,9 @@ aclnnStatus NnopbaseReadJsonConfig(const std::string &binaryInfoPath, nlohmann::
 #endif
 
 namespace nnopbase {
-std::string GetMagicFormBin(const bool is19x1, NnopbaseBinInfo *binInfo)
+std::string GetMagicFormBin(const bool useCoreTypeMagic, NnopbaseBinInfo *binInfo)
 {
-    if (is19x1) {
+    if (useCoreTypeMagic) {
         switch (binInfo->coreType) {
             case kAicore: {
                 return "RT_DEV_BINARY_MAGIC_ELF_AICUBE";

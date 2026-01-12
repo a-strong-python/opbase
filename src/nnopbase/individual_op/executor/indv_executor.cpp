@@ -12,6 +12,7 @@
 #include <mutex>
 #include "indv_args_pool.h"
 #include "utils/thread_var_container.h"
+#include "utils/indv_soc.h"
 #include "indv_tilingcontext_builder.h"
 #include "graph/ge_error_codes.h"
 #include "thread_local_context.h"
@@ -137,8 +138,10 @@ static inline void NnopbaseAddTensorsInfo(const NnopbaseTensors &tensors, std::s
 static inline aclnnStatus NnopbaseGetSupportInfo(const NnopbaseExecutor *const executor, OpSocSupportInfo &supportInfo)
 {
     CHECK_COND((executor->supportList != nullptr), ACLNN_ERR_INNER_FIND_KERNEL_ERROR, "SupportList is nullptr!");
-    const auto &iter = nnopbase::SOC_TYPE_MAP.find(executor->collecter->socVersion);
-    if (iter != nnopbase::SOC_TYPE_MAP.end()) {
+    const auto socTypeMap = nnopbase::IndvSoc::GetInstance().GetSocTypeMap();
+    const auto socVersion = nnopbase::IndvSoc::GetInstance().GetCurSocVersion();
+    const auto &iter = socTypeMap.find(socVersion);
+    if (iter != socTypeMap.end()) {
         for (size_t i = 0U; i < executor->socSupportListLen; i++) {
             if (executor->socSupportList[i] == iter->second) {
                 CHECK_COND((i < executor->supportList->num), ACLNN_ERR_INNER_FIND_KERNEL_ERROR,
@@ -150,7 +153,7 @@ static inline aclnnStatus NnopbaseGetSupportInfo(const NnopbaseExecutor *const e
     }
 
     OP_LOGE(ACLNN_ERR_INNER_FIND_KERNEL_ERROR, "Op %s not support soc version %s.", executor->opType,
-            executor->collecter->socVersion.c_str());
+            socVersion.c_str());
     return ACLNN_ERR_INNER_FIND_KERNEL_ERROR;
 }
 
@@ -503,8 +506,7 @@ aclnnStatus NnopbaseExecutorPrepareParamsExt(NnopbaseExecutor *executor, rtStrea
         executor->argsExt.args = args;
     }
 
-    if (((executor->collecter->socVersion == OPS_SUBPATH_ASCEND910B) ||
-        (executor->collecter->socVersion == OPS_SUBPATH_ASCEND910_93)) &&
+    if (nnopbase::IndvSoc::GetInstance().UseCoreTypeMagic() &&
         (executor->args->binInfo->coreType == kMix)) {
         uint64_t ctrlAddr = 0U;
         uint32_t addrLen = 0U;
@@ -612,9 +614,10 @@ aclnnStatus NnopbaseKernelRegister(NnopbaseExecutor *executor, NnopbaseBinInfo *
     if (binInfo->bin == nullptr) {
         NNOPBASE_ASSERT_OK_RETVAL(NnopbaseBinInfoReadBinFile(binInfo->binPath.c_str(), binInfo->bin, &binInfo->binLen));
     }
+    std::string socVersion = nnopbase::IndvSoc::GetInstance().GetCurSocVersion();
     NNOPBASE_ASSERT_OK_RETVAL(NnopbaseBinInfoReadJsonFile(binInfo, executor->collecter->oppPath,
-        executor->collecter->socVersion, gBinCollecter->isMemsetV2));
-    NNOPBASE_ASSERT_OK_RETVAL(NnopbaseAclrtBinaryLoad(executor->collecter->isAscend19x1, binInfo, deviceId));
+        socVersion, gBinCollecter->isMemsetV2));
+    NNOPBASE_ASSERT_OK_RETVAL(NnopbaseAclrtBinaryLoad(executor->collecter->useCoreTypeMagic, binInfo, deviceId));
     if (binInfo->initValues.size() > 0U) {
         NNOPBASE_ASSERT_OK_RETVAL(NnopbasePrepareInitValues(executor));
         if (gBinCollecter->isMemsetV2) {

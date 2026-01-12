@@ -18,6 +18,7 @@
 #include "utils/indv_debug_assert.h"
 #include "utils/indv_guard.h"
 #include "utils/indv_lib_wrapper.h"
+#include "utils/indv_soc.h"
 #include "indv_bininfo.h"
 #include "indv_collecter.h"
 #include "indv_args.h"

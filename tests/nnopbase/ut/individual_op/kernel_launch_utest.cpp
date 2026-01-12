@@ -65,9 +65,10 @@ TEST_F(NnopbaseKernelLaunchUt, test)
     }
     NnopbaseExecutor *executor = new NnopbaseExecutor;
     NnopbaseExecutorSetCollecter(executor, gBinCollecter);
-    executor->collecter->isAscend19x1 = true;
+    executor->collecter->useCoreTypeMagic = true;
     executor->collecter->oppPath = "/usr/local/Ascend/latest/opp";
-    executor->collecter->socVersion = "ascend910b";
+    std::string socVersion = "ascend910b";
+ 	MOCKER_CPP(&nnopbase::IndvSoc::GetCurSocVersion).stubs().will(returnValue(socVersion));
     EXPECT_EQ(NnopbaseKernelRegister(executor, &binInfo), OK);
     EXPECT_EQ(nnopbase::GetMagicFormBin(true, &binInfo), "RT_DEV_BINARY_MAGIC_ELF");
     EXPECT_EQ(binInfo.hasReg[0], true);

@@ -195,7 +195,7 @@ typedef struct {
     std::unique_ptr<NnopbaseMemsetInfo> memsetInfo = nullptr;
 } NnopbaseBinInfo;
 
-aclnnStatus NnopbaseAclrtBinaryLoad(const bool is19x1, NnopbaseBinInfo *binInfo, int32_t deviceId);
+aclnnStatus NnopbaseAclrtBinaryLoad(const bool useCoreTypeMagic, NnopbaseBinInfo *binInfo, int32_t deviceId);
 aclnnStatus NnopbaseGenMemsetInfo(NnopbaseBinInfo *binInfo, const std::string &oppPath, const std::string &socVersion);
 aclnnStatus NnopbaseInitMemsetV2Info(NnopbaseBinInfo *binInfo);
 aclnnStatus NnopbaseBinInfoReadJsonFile(NnopbaseBinInfo *binInfo, const std::string &oppPath, std::string &socVersion,
@@ -303,7 +303,7 @@ static inline aclnnStatus NnopbaseBinInfoSetOpBinInfoKey(NnopbaseBinInfo* binInf
 #endif
 
 namespace nnopbase {
-std::string GetMagicFormBin(const bool is19x1, NnopbaseBinInfo *binInfo);
+std::string GetMagicFormBin(const bool useCoreTypeMagic, NnopbaseBinInfo *binInfo);
 } // nnopbase
 
 #endif
