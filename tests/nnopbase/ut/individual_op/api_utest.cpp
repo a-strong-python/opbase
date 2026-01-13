@@ -835,7 +835,7 @@ TEST_F(NnopbaseUnitTest, TestNNopbaseAddSupportList)
     OpSocSupportInfo socSupportInfo1 = {supportInfo1, 1};
     OpSocSupportInfo opSocSupportList[2] = {socSupportInfo0, socSupportInfo1};
     OpSupportList supportList = {opSocSupportList, 2};
-    uint32_t socSupportList[] = {SOC_VERSION_ASCEND910A, SOC_VERSION_ASCEND910B};
+    uint32_t socSupportList[] = {nnopbase::SOC_VERSION_ASCEND910A, nnopbase::SOC_VERSION_ASCEND910B};
     ASSERT_EQ(NnopbaseAddSupportList(executor, &supportList, socSupportList, 2), OK);
     NnopbaseExecutorGcSpace(executorSpace);
 }
