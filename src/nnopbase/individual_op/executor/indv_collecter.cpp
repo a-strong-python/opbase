@@ -1243,7 +1243,7 @@ aclnnStatus NnopbaseCollecterDeleteStaticBins(NnopbaseRegInfo *regInfo)
 aclnnStatus NnopbaseRefreshStaticKernelInfos(NnopbaseBinCollecter *const collecter)
 {
     if (collecter == nullptr) {
-        OP_LOGD("collector is nullptr.");
+        OP_LOGD("collecter is nullptr.");
         return OK;
     }
     // reload static kernel info

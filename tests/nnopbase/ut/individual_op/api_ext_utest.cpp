@@ -189,12 +189,12 @@ TEST_F(NnopbaseExtUnitTest, TestDynamicLaunchUtForAscend310PMixAiv)
     if (workspaceLen > 0U) {
         workspace = (void *) malloc(workspaceLen);
     }
-    auto oriSocVersion = ((NnopbaseExecutor *)executor)->collecter->socVersion;
+    auto oriSocVersion = nnopbase::IndvSoc::GetInstance().GetCurSocVersion();
     auto oriCoreType = ((NnopbaseExecutor *)executor)->args->binInfo->coreType;
-    ((NnopbaseExecutor *)executor)->collecter->socVersion = OPS_SUBPATH_ASCEND310P;
+    MOCKER_CPP(&nnopbase::IndvSoc::GetCurSocVersion).stubs().will(returnValue(std::string(nnopbase::OPS_SUBPATH_ASCEND310P)));
     ((NnopbaseExecutor *)executor)->args->binInfo->coreType = kMixAiv;
     ASSERT_EQ(NnopbaseRunWithWorkspace(executor, stream, workspace, workspaceLen), OK);
-    ((NnopbaseExecutor *)executor)->collecter->socVersion = oriSocVersion;
+    MOCKER_CPP(&nnopbase::IndvSoc::GetCurSocVersion).stubs().will(returnValue(oriSocVersion));
     ((NnopbaseExecutor *)executor)->args->binInfo->coreType = oriCoreType;
     if (workspaceLen > 0U) {
         free(workspace);
