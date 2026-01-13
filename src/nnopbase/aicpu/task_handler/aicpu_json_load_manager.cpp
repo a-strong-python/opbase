@@ -310,10 +310,6 @@ void JsonLoadManger::FillCustOpInfos(const std::string opsRegisterName, const Op
 }
 
 bool JsonLoadManger::FindAndGetInCustomRegistry(const std::string &opType, std::string &kernelSo, std::string &functionName) {
-  if (!IsSupportedNewLaunch()) {
-    OP_LOGI("Custom processes are not supported on this device.");
-    return false;
-  }
   auto iter = customOpsInfos_.find(opType);
   if (iter == customOpsInfos_.end()) {
     OP_LOGI("The operator %s not found in custom registry.", opType.c_str());
@@ -321,6 +317,8 @@ bool JsonLoadManger::FindAndGetInCustomRegistry(const std::string &opType, std::
   }
   kernelSo = iter->second.kernelSo;
   functionName = iter->second.functionName;
+  OP_LOGI("Found custom operator %s from the custom operator information library %s with function name %s.", 
+          opType.c_str(), kernelSo.c_str(), functionName.c_str());
   return true;
 }
 
