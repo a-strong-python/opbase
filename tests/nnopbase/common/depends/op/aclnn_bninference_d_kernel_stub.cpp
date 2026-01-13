@@ -16,7 +16,7 @@
 #include "op_stub.h"
 
 namespace {
-uint32_t socSupportList[] = {nnopbase::SOC_VERSION_910A, nnopbase::SOC_VERSION_910B};
+uint32_t socSupportList[] = {nnopbase::SOC_VERSION_ASCEND910A, nnopbase::SOC_VERSION_ASCEND910B};
 TensorDesc inputDesc1[3] = {{ge::DT_FLOAT, ge::FORMAT_ND},
                             {ge::DT_FLOAT, ge::FORMAT_ND},
                             {ge::DT_FLOAT, ge::FORMAT_ND}};
