@@ -15,7 +15,6 @@
 #include <map>
 #include <vector>
 #include "platform.h"
-#include "bridge_dfx.h"
 #include "indv_base.h"
 #include "utils/indv_debug_assert.h"
 
@@ -46,7 +45,7 @@ const std::map<std::string, uint32_t>& IndvSoc::GetSupportHcclSocMap(void) const
     return supportHcclSocMap;
 }
 
-std::string IndvSoc::GetCurrentSocVersionInternal(void)
+std::string IndvSoc::GetCurrentSocVersionInternal(void) const
 {
     ge::AscendString socVersion = op::ToString(op::GetCurrentPlatformInfo().GetSocVersion());
     string socStr = socVersion.GetString();

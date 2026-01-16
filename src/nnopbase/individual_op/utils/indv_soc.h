@@ -85,7 +85,7 @@ private:
         OPS_SUBPATH_ASCEND910, OPS_SUBPATH_ASCEND910B, OPS_SUBPATH_ASCEND910_93, OPS_SUBPATH_ASCEND910_95, OPS_SUBPATH_ASCEND310P,
         OPS_SUBPATH_ASCEND310B, OPS_SUBPATH_ASCEND610LITE, OPS_SUBPATH_ASCEND910_96
     };
-    std::string GetCurrentSocVersionInternal(void);
+    std::string GetCurrentSocVersionInternal(void) const;
 };
 } // namespace
 #endif
