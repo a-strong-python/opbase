@@ -11,6 +11,7 @@
 #include "indv_non_finite_check_op.h"
 #include "indv_executor.h"
 #include "indv_collecter.h"
+#include "utils/indv_soc.h"
 #include "individual_op_api.h"
 
 namespace {

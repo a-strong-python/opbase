@@ -12,6 +12,7 @@
 #include "indv_collecter.h"
 #include "utils/indv_base.h"
 #include "utils/indv_debug_assert.h"
+#include "utils/indv_soc.h"
 #include "securec.h"
 #include "mmpa/mmpa_api.h"
 #include "profiling/aprof_pub.h"

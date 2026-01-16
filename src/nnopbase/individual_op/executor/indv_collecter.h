@@ -18,7 +18,6 @@
 #include "indv_bininfo.h"
 #include "runtime/runtime/dev.h"
 #include "platform/platform_info.h"
-#include "utils/indv_soc.h"
 
 #ifdef __cplusplus
 extern "C" {
