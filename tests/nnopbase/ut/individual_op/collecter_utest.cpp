@@ -17,6 +17,7 @@
 #include <sys/types.h>
 #include <stdio.h>
 #include "utils/file_faker.h"
+#include "utils/indv_soc.h"
 #include "register/op_binary_resource_manager.h"
 #include "mockcpp/mockcpp.hpp"
 

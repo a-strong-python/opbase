@@ -17,6 +17,7 @@
 #include "op_cache_internal.h"
 #include "executor/indv_collecter.h"
 #include "utils/file_faker.h"
+#include "utils/indv_soc.h"
 #include "depends/dump/dump_stub.h"
 #include "depends/mmpa/mmpa_stub.h"
 #include "depends/op/op_stub.h"

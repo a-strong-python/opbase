@@ -12,6 +12,7 @@
 #include "executor/indv_executor.h"
 #include <fstream>
 #include "utils/file_faker.h"
+#include "utils/indv_soc.h"
 #include "runtime/runtime/kernel.h"
 #include "mockcpp/mockcpp.hpp"
 

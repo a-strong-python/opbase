@@ -17,6 +17,7 @@
 #include "executor/indv_non_finite_check_op.h"
 #include "executor/indv_tilingcontext_builder.h"
 #include "utils/file_faker.h"
+#include "utils/indv_soc.h"
 #include "individual_op_api.h"
 #include "depends/op/op_stub.h"
 #include "depends/profiler/profiler_stub.h"
