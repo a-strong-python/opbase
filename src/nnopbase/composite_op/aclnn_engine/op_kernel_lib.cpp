@@ -153,7 +153,8 @@ const std::string &OpKernelLib::GetSocPath()
         {"Ascend310B1", "ascend310b/"},
         {"Ascend310B4", "ascend310b/"},
         {"Ascend610Lite", "ascend610lite/"},
-        {"KirinX90", "kirinx90/"}
+        {"KirinX90", "kirinx90/"},
+        {"Kirin9030", "kirin9030/"}
     };
 
     auto soc = aclrtGetSocName();
