@@ -171,17 +171,17 @@ struct NnopbaseMemsetInfo {
 
 typedef struct {
     BinInfoKey binInfoKey;
-    void* regInfo;
+    void* regInfo = nullptr;
     NnopbaseUChar *bin;
     std::string simplifiedKey;
     std::string binPath;
     void *binHandle = nullptr;
     bool hasReg = false;
-    uint32_t binLen;
+    uint32_t binLen = 0U;
     DoubleListNode dllNode;
-    CoreType coreType;
+    CoreType coreType = kCoreTypeEnd;
     bool isStaticShape = false;
-    uint32_t blockDim;
+    uint32_t blockDim = 0U;
     uint8_t staticWorkspaceSizes[NNOPBASE_WORKSPACE_STRUCT_SIZE];
     std::string kernelName;
     uint32_t multiKernelType = 0U;

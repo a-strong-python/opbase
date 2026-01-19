@@ -47,8 +47,8 @@ const std::map<std::string, uint32_t>& IndvSoc::GetSupportHcclSocMap(void) const
 
 std::string IndvSoc::GetCurrentSocVersionInternal(void) const
 {
-    ge::AscendString socVersion = op::ToString(op::GetCurrentPlatformInfo().GetSocVersion());
-    string socStr = socVersion.GetString();
+    ge::AscendString curSocVersion = op::ToString(op::GetCurrentPlatformInfo().GetSocVersion());
+    string socStr = curSocVersion.GetString();
     std::transform(socStr.begin(), socStr.end(), socStr.begin(), [](unsigned char c) { return std::tolower(c); });
     return socStr;
 }
@@ -84,7 +84,7 @@ bool IndvSoc::MemsetV2(void) const
 
 bool IndvSoc::NeedAlignInitValues(void) const
 {
-    return socVersion == OPS_SUBPATH_ASCEND910B;
+    return socVersion != OPS_SUBPATH_ASCEND910B;
 }
 
 bool IndvSoc::NeedsExtraMemoryForOverflowDump(void) const

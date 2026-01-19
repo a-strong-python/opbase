@@ -434,14 +434,14 @@ aclnnStatus NnopbasePrepareInitValues(NnopbaseExecutor *executor)
             executor->args->binInfo->tensorNeedMemSetV2 += 1;
 
             if (nnopbase::IndvSoc::GetInstance().NeedAlignInitValues()) {
-                executor->args->binInfo->initValues[i].tensorDataSize = tensor->GetSize();
-            } else {
                 executor->args->binInfo->initValues[i].tensorDataSize =
                     NNOPBASE_BLOCK_SIZE + op::internal::AlignSize(tensor->GetSize(), NNOPBASE_BLOCK_SIZE);
                 OP_LOGI("Size is %zu bytes, dypeSize is %d bytes, alignSize is %zu bytes.",
                     tensor->GetSize(),
                     ge::GetSizeByDataType(tensor->GetDataType()),
                     op::internal::AlignSize(tensor->GetSize(), NNOPBASE_BLOCK_SIZE));
+            } else {
+                executor->args->binInfo->initValues[i].tensorDataSize = tensor->GetSize();
             }
             OP_LOGI("TensorDataSize is %zu bytes.", executor->args->binInfo->initValues[i].tensorDataSize);
         }
