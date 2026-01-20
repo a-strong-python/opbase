@@ -1,10 +1,10 @@
 /**
- * This program is free software, you can redistribute it and/or modify it.
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
@@ -101,7 +101,7 @@ static bool BroadcastShapeToOutShape(const gert::Shape* shape, gert::Shape* shap
     return true;
 }
 
-static bool BroadcastShape(const gert::Shape* in1Shape, const gert::Shape* in2Shape, gert::Shape* outShape)
+bool BroadcastShape(const gert::Shape* in1Shape, const gert::Shape* in2Shape, gert::Shape* outShape)
 {
     *outShape = *in1Shape;
 
@@ -114,6 +114,22 @@ static bool BroadcastShape(const gert::Shape* in1Shape, const gert::Shape* in2Sh
     return true;
 }
 
+bool BroadcastShape(const std::vector<const gert::Shape*>& inShapes, gert::Shape* outShape)
+{
+    size_t size = inShapes.size();
+    OP_CHECK_IF(size == 0, OP_LOGE("BroadcastShape", "inShapes is empty!"), return false);
+    *outShape = *inShapes[0];
+
+    for (size_t i = 1UL; i < size; i++) {
+        OP_CHECK_IF(
+            !BroadcastShapeToOutShape(inShapes[i], outShape),
+            OP_LOGE(
+                "BroadcastShape", "intput shapes %s cannot broadcast!", ToString(inShapes).c_str()),
+            return false);
+    }
+
+    return true;
+}
 ge::graphStatus InferShape4Broadcast(gert::InferShapeContext* context)
 {
     auto inShape1 = context->GetInputShape(0);
@@ -132,5 +148,27 @@ ge::graphStatus InferShape4Broadcast(gert::InferShapeContext* context)
 
     return ge::GRAPH_SUCCESS;
 }
+
+ge::graphStatus InferShape4Broadcast(gert::InferShapeContext* context, size_t inputNum)
+{
+    if (inputNum == 0) {
+        OP_LOGE(context, "InferShape4Broadcast input num:%zu is invalid!", inputNum);
+        return ge::GRAPH_FAILED;
+    }
+    std::vector<const gert::Shape*> inShapes(inputNum);
+    for (size_t i = 0; i < inputNum; i++) {
+        auto inShape = context->GetInputShape(i);
+        OP_CHECK_NULL_WITH_CONTEXT(context, inShape);
+        inShapes[i] = inShape;
+    }
+    auto outShape = context->GetOutputShape(0);
+    OP_CHECK_NULL_WITH_CONTEXT(context, outShape);
+
+    OP_CHECK_IF(
+        !BroadcastShape(inShapes, outShape), OP_LOGE(context, "BroadcastShape failed!"), return ge::GRAPH_FAILED);
+
+    return ge::GRAPH_SUCCESS;
+}
+
 } // namespace Base
 } // namespace Ops
