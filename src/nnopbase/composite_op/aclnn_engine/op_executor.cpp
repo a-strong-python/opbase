@@ -1380,8 +1380,47 @@ static void DeleteExecutorForError(aclOpExecutor *executor)
     delete executor;
 }
 
+uint64_t user_udelay(unsigned long usecs) {
+    // 参数校验：延时时长不能为负数（unsigned 已保证 ≥0，此处防异常输入）
+    if (usecs == 0) {
+        return 0; // 延时 0 微秒，直接返回
+    }
+
+    struct timespec start, now;
+    unsigned long elapsed_us; // 已流逝的微秒数
+
+    // 1. 获取起始时间（高精度单调时钟，推荐）
+    if (clock_gettime(CLOCK_MONOTONIC, &start) != 0) {
+        perror("clock_gettime 失败");
+        return -1;
+    }
+
+    // 2. 忙等待循环：直到流逝时间 ≥ 目标时长
+    do {
+        // 获取当前时间
+        if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
+            perror("clock_gettime 失败");
+            return -1;
+        }
+
+        // 计算已流逝的微秒数：
+        // 秒差 × 1e6 + 纳秒差 ÷ 1e3（1 微秒 = 1000 纳秒）
+        elapsed_us = (now.tv_sec - start.tv_sec) * 1000000UL +
+                     (now.tv_nsec - start.tv_nsec) / 1000UL;
+
+        // 防止时钟回滚（理论上 CLOCK_MONOTONIC 不会回滚，此处容错）
+        if (elapsed_us > usecs) {
+            break;
+        }
+
+    } while (elapsed_us < usecs);
+
+    return 0;
+}
+
 aclnnStatus CommonOpExecutorRun(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor, aclrtStream stream)
 {
+    user_udelay(150);
     static thread_local OpCacheGuard cacheGuard;
     if (executor == nullptr) {
         OP_LOGE(ACLNN_ERR_PARAM_NULLPTR, "executor is nullptr.");
