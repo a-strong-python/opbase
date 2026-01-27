@@ -363,6 +363,7 @@ private:
 
     void AppendInputLaunchArg(const aclTensorList *arg)
     {
+        OP_LOGD("rbt");
         if(arg == nullptr) {
             OP_LOGW("aclTensorList is nullptr.");
             return;
