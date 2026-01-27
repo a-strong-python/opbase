@@ -132,6 +132,9 @@ ACL_FUNC_VISIBILITY aclnnStatus aclSetDynamicTensorAddr(aclOpExecutor *executor,
                                                         aclTensorList *tensors, void *addr);
 ACL_FUNC_VISIBILITY aclnnStatus aclSetRawTensorAddr(aclTensor *tensor, void *addr);
 ACL_FUNC_VISIBILITY aclnnStatus aclGetRawTensorAddr(const aclTensor *tensor, void **addr);
+ACL_FUNC_VISIBILITY aclnnStatus aclnnDumpOpTensors(const char *opType, const char *opName, const aclTensor *tensors,
+                                                   size_t inputTensorNum, size_t outputTensorNum, aclrtStream stream);
+
 #ifdef __cplusplus
 }
 #endif
