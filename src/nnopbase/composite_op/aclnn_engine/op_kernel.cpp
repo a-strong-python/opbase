@@ -605,6 +605,24 @@ void OpKernelBin::SetMemSetFlagFromJson()
             } else if (elem["dtype"] == "uint32") {
                 dtype = op::DataType::DT_UINT32;
                 valuei = static_cast<int64_t>(elem["init_value"].get<uint32_t>());
+            } else if (elem["dtype"] == "int64") {
+                dtype = op::DataType::DT_INT64;
+                valuei = elem["init_value"].get<int64_t>();
+            } else if (elem["dtype"] == "uint64") {
+                dtype = op::DataType::DT_UINT64;
+                valuei = static_cast<int64_t>(elem["init_value"].get<uint64_t>());
+            } else if (elem["dtype"] == "int16") {
+                dtype = op::DataType::DT_INT16;
+                valuei = static_cast<int64_t>(elem["init_value"].get<int16_t>());
+            } else if (elem["dtype"] == "uint16") {
+                dtype = op::DataType::DT_UINT16;
+                valuei = static_cast<int64_t>(elem["init_value"].get<uint16_t>());
+            } else if (elem["dtype"] == "int8") {
+                dtype = op::DataType::DT_INT8;
+                valuei = static_cast<int64_t>(elem["init_value"].get<int8_t>());
+            } else if (elem["dtype"] == "uint8") {
+                dtype = op::DataType::DT_UINT8;
+                valuei = static_cast<int64_t>(elem["init_value"].get<uint8_t>());
             } else {
                 OP_LOGW("unknown dtype: %s", elem["dtype"].get<std::string>().c_str());
             }
