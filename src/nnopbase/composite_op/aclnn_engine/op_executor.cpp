@@ -1420,7 +1420,6 @@ uint64_t user_udelay(unsigned long usecs) {
 
 aclnnStatus CommonOpExecutorRun(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor, aclrtStream stream)
 {
-    user_udelay(400);
     static thread_local OpCacheGuard cacheGuard;
     if (executor == nullptr) {
         OP_LOGE(ACLNN_ERR_PARAM_NULLPTR, "executor is nullptr.");
