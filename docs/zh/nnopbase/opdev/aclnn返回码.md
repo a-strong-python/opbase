@@ -226,5 +226,12 @@
 <td class="cellrowborder" valign="top" width="53.295329532953296%" headers="mcps1.2.4.1.3 "><p id="zh-cn_topic_0000001563019104_p293816300566"><a name="zh-cn_topic_0000001563019104_p293816300566"></a><a name="zh-cn_topic_0000001563019104_p293816300566"></a>内部异常：aclnn API内部发生异常，解析静态二进制json文件中的核数使用信息时，发生异常。</p>
 </td>
 </tr>
+<tr id="zh-cn_topic_0000001563019104_row16937203010566"><td class="cellrowborder" valign="top" width="30.183018301830185%" headers="mcps1.2.4.1.1 "><p id="zh-cn_topic_0000001563019104_p593714304562"><a name="zh-cn_topic_0000001563019104_p593714304562"></a><a name="zh-cn_topic_0000001563019104_p593714304562"></a>ACLNN_ERR_INNER_OP_DUMP_TENSOR_DATA</p>
+</td>
+<td class="cellrowborder" valign="top" width="16.521652165216523%" headers="mcps1.2.4.1.2 "><p id="zh-cn_topic_0000001563019104_p1417113925912"><a name="zh-cn_topic_0000001563019104_p1417113925912"></a><a name="zh-cn_topic_0000001563019104_p1417113925912"></a>561120</p>
+</td>
+<td class="cellrowborder" valign="top" width="53.295329532953296%" headers="mcps1.2.4.1.3 "><p id="zh-cn_topic_0000001563019104_p293816300566"><a name="zh-cn_topic_0000001563019104_p293816300566"></a><a name="zh-cn_topic_0000001563019104_p293816300566"></a>内部异常：aclnn API内部发生异常，下发Dump算子数据时发生异常。</p>
+</td>
+</tr>
 </tbody>
 </table>
