@@ -847,7 +847,7 @@ public:
         bool needAlign =
             (socVersion == SocVersion::ASCEND910B || socVersion == SocVersion::ASCEND910_95) ? false : true;
         MemsetVersion memsetVersion =
-            (socVersion == SocVersion::ASCEND910_95) ? MemsetVersion::MEMSET_V2 : MemsetVersion::MEMSET_V1;
+            (socVersion == SocVersion::ASCEND910_95) ? MemsetVersion::MEMSET_V1_ASCENDC : MemsetVersion::MEMSET_V1;
         CHECK_RET_CODE(SelectMemsetOpBin(memsetVersion, memSetValue_.size(), memsetBin), "Select MemSet op failed");
 
         // for multi thread
