@@ -622,3 +622,19 @@ TEST_F(AclOpApiTest, RepeatRunWithCacheWithDFX)
     op::internal::GetThreadLocalContext().cacheHasFull_ = oriCacheHasFull;
     op::internal::GetThreadLocalContext().cachedStorageList_.clear();
 }
+
+TEST_F(AclOpApiTest, DumpOpTensors)
+{
+    aclrtStream stream = (aclrtStream)0x1234;
+    aclnnStatus ret = aclnnDumpOpTensors(nullptr, nullptr, nullptr, 0, 0, nullptr);
+    EXPECT_EQ(ret, ACLNN_ERR_PARAM_NULLPTR);
+    ret = aclnnDumpOpTensors("opType", nullptr, nullptr, 0, 0, nullptr);
+    EXPECT_EQ(ret, ACLNN_ERR_PARAM_NULLPTR);
+    ret = aclnnDumpOpTensors("opType", "opName", nullptr, 0, 0, nullptr);
+    EXPECT_EQ(ret, ACLNN_ERR_PARAM_NULLPTR);
+    INIT_ACL_TENSOR_ARRAY(tensors, INPUT(op::DataType::DT_FLOAT, op::Format::FORMAT_NHWC, op::Format::FORMAT_ND),
+                                   INPUT(op::DataType::DT_FLOAT, op::Format::FORMAT_NHWC, op::Format::FORMAT_ND));
+    EXPECT_EQ(ret, ACLNN_ERR_PARAM_NULLPTR);
+    ret = aclnnDumpOpTensors("opType", "opName", tensors, 1, 1, stream);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+}
