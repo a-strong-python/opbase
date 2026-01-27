@@ -451,7 +451,7 @@ aclnnStatus NnopbaseInitMemsetV2Info(NnopbaseBinInfo *binInfo)
     return OK;
 }
 
-aclnnStatus NnopbaseBinInfoReadJsonFile(NnopbaseBinInfo *binInfo, const std::string &oppPath, std::string &socVersion,
+aclnnStatus NnopbaseBinInfoReadJsonFile(NnopbaseBinInfo *binInfo, const std::string &oppPath, const std::string &socVersion,
     bool isMemsetV2)
 {
     std::string dirPath;
