@@ -286,7 +286,7 @@ nlohmann::json TransOutputInstanceToJson(const gert::TilingContext *ctx, size_t 
 {
     const auto computeNodeInfo = ctx->GetComputeNodeInfo();
     const auto outputInstanceInfo = computeNodeInfo->GetOutputInstanceInfo(irLoc);
-    if (irType.empty() || irType.compare(REQUIRED_STR) == 0) {
+    if (irName.empty() || irType.empty() || irType.compare(REQUIRED_STR) == 0 || irType.compare(OPTIONAL_STR) == 0) {
         if (outputInstanceInfo == nullptr) {
             instanceLoc++;
             return nullptr;
