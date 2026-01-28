@@ -331,7 +331,7 @@ public:
         }
         if (GetThreadLocalContext().cacheOpInfoSwitch_) {
             TaskInfo taskInfo = GetTaskInfo(*(res->tilingKey_), args);
-            ReportCacheOpInfo(taskInfo, args, opType_);
+            ReportCacheOpInfo(taskInfo, args, opType_, opKernel_);
         }
         return rc;
     }
@@ -551,7 +551,7 @@ public:
         }
         if (GetThreadLocalContext().cacheOpInfoSwitch_) {
             TaskInfo taskInfo = GetTaskInfo(*(res->tilingKey_), args);
-            ReportCacheOpInfo(taskInfo, args, opType_);
+            ReportCacheOpInfo(taskInfo, args, opType_, opKernel_);
         }
         {
             OpDfxGuard
@@ -607,7 +607,7 @@ public:
         }
         if (GetThreadLocalContext().cacheOpInfoSwitch_) {
             TaskInfo taskInfo = GetTaskInfo(*(res->tilingKey_), args);
-            ReportCacheOpInfo(taskInfo, args, opType_);
+            ReportCacheOpInfo(taskInfo, args, opType_, opKernel_);
         }
         return ACLNN_SUCCESS;
     }

@@ -28,6 +28,7 @@
 #include "non_finite_check_op.h"
 #include "utils/string_utils.h"
 #include "dlopen_api.h"
+#include "op_kernel.h"
 
 namespace op {
 
@@ -456,10 +457,27 @@ static void ReportCacheOpInfoTensor(uint8_t *dest, uint64_t &destOffset, const u
     }
 }
 
-void ReportCacheOpInfo(const TaskInfo &taskInfo, OpArgContext *args, const uint64_t &opType)
+void ReportCacheOpInfo(const TaskInfo &taskInfo, OpArgContext *args, const uint64_t &opType, void *opKernel)
 {
     OP_LOGI("Entering function ReportCacheOpInfo.");
     CacheOpInfoBasic cacheOpInfoBasic;
+    if ((op::internal::opProfilingSwitch.level2ProfilingFlag) && (opKernel != nullptr)) {
+        // only level2 profiling need to report attr info
+        std::string attrStr;
+        if (args->ContainsOpArgType(op::OP_ATTR_ARG)) {
+            op::internal::ReportAttrInfo(
+                *args->GetOpArg(op::OP_ATTR_ARG), attrStr, static_cast<OpKernel *>(opKernel)->attrInfos_);
+            OP_LOGI("attrStr is %s after add attr value", attrStr.c_str());
+        }
+        OpArgList input = *args->GetOpArg(op::OP_INPUT_ARG);
+        input.VisitByNoReturn(
+            [&attrStr](size_t idx, OpArg &elem) { SummaryAttrArg(idx, elem, attrStr); });
+        OP_LOGI("attrStr is %s after add input tensor", attrStr.c_str());
+        attrStr +=
+            std::string("IsStaticKernel:") + (binType_ == BinType::STATIC_BIN ? std::string("true")
+                                                                              : std::string("false"));
+        cacheOpInfoBasic.attrId = MsprofGetHashId(attrStr.c_str(), attrStr.size());
+    }
     // tensorNum
     OpArgList &inputs = *args->GetOpArg(op::OP_INPUT_ARG);
     OpArgList &outputs = *args->GetOpArg(op::OP_OUTPUT_ARG);
@@ -495,10 +513,11 @@ void ReportCacheOpInfo(const TaskInfo &taskInfo, OpArgContext *args, const uint6
         OP_LOGE(ACLNN_ERR_INNER, "call memcpy_s failed."),
         throw std::runtime_error("aclGraph profiling memcpy runtime error."));
     destOffset += sizeof(CacheOpInfoBasic);
-    OP_LOGI("taskType %u, nodeId %zu, opType %zu, blockDim %u, opFlag %u, tensorNum %u",
+    OP_LOGI("taskType %u, nodeId %zu, opType %zu, attrId %zu, blockDim %u, opFlag %u, tensorNum %u",
         cacheOpInfoBasic.taskType,
         cacheOpInfoBasic.nodeId,
         cacheOpInfoBasic.opType,
+        cacheOpInfoBasic.attrId,
         cacheOpInfoBasic.blockdim,
         cacheOpInfoBasic.opFlag,
         cacheOpInfoBasic.tensorNum);
