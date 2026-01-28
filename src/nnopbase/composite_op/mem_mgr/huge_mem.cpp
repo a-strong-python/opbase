@@ -281,7 +281,7 @@ void FreeHugeMem()
     gHugeMemPoolIndex.push_back(id);
 }
 
-void *GetAddr(const int32_t id, size_t size)
+void *GetAddr(int32_t id, size_t size)
 {
     if (id == op::kInvalidHugeMemIndexId || id >= kMaxHugeMemObjectNum) {
         return nullptr;
