@@ -1230,7 +1230,7 @@ private:
     thread_local static std::vector<MemSetTensorInfo> memSetValueCtx_;
     bool hasWorkspace_{false};
     FVector<size_t> staticWorkspaceSize_;
-    int64_t staticBlockDim_;
+    int64_t staticBlockDim_{0};
     bool interCoreSync_{false};
     uint8_t scheduleMode_{0};
     std::string staticImplMode_;
