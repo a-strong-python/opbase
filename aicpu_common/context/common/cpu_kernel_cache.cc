@@ -130,11 +130,9 @@ void CpuKernelCache::GetDimsFromArrays(const int64_t *shape, size_t len,
 uint32_t CpuKernelCache::UpdateTensor(
     const std::vector<uint64_t> &io_addrs, ExtInfoMsg &ext_info_msg,
     CpuKernelContext &ctx) const {
-  KERNEL_LOG_INFO("Update tensor info begin");
   if (io_addrs.size() != ctx.GetInputsSize() + ctx.GetOutputsSize()) {
     KERNEL_LOG_ERROR(
-        "Addr number[%zu] is not equal to the sum of inputs[%u] and "
-        "output[%u].",
+        "Addr number[%zu] is not equal to the sum of inputs[%u] and output[%u]."
         io_addrs.size(), ctx.GetInputsSize(), ctx.GetOutputsSize());
     return KERNEL_STATUS_PARAM_INVALID;
   }
@@ -153,8 +151,7 @@ uint32_t CpuKernelCache::UpdateTensor(
   size_t addr_index = 0;
   for (size_t i = 0; i < ctx.GetInputsSize(); ++i, ++addr_index) {
     Tensor *input = ctx.Input(static_cast<uint32_t>(i));
-    KERNEL_CHECK_NULLPTR(input, KERNEL_STATUS_PARAM_INVALID,
-                         "Get input[%zu] failed.", i)
+    KERNEL_CHECK_NULLPTR(input, KERNEL_STATUS_PARAM_INVALID, "Get input[%zu] failed.", i)
     auto iter = ext_info_msg.unknown_shape_input_index_addr.find(static_cast<uint32_t>(i));
     if (iter != ext_info_msg.unknown_shape_input_index_addr.end()) {
       iter->second = io_addrs[addr_index];
@@ -169,8 +166,7 @@ uint32_t CpuKernelCache::UpdateTensor(
       GetDimsFromArrays(&(tensor_desc->shape[1]),
                         static_cast<size_t>(tensor_desc->shape[0]), dims);
       auto shape = input->GetTensorShape();
-      KERNEL_CHECK_NULLPTR(shape, KERNEL_STATUS_PARAM_INVALID,
-                           "Get input[%zu] shape failed.", i)
+      KERNEL_CHECK_NULLPTR(shape, KERNEL_STATUS_PARAM_INVALID, "Get input[%zu] shape failed.", i)
       shape->SetDimSizes(dims);
       input->SetData(reinterpret_cast<void *>(
           static_cast<uintptr_t>(tensor_desc->data_addr)));
@@ -182,17 +178,18 @@ uint32_t CpuKernelCache::UpdateTensor(
       std::vector<int64_t> dims;
       GetDimsFromShapeAndType(ext_info_msg.input_shape_and_type[i], dims);
       auto shape = input->GetTensorShape();
-      KERNEL_CHECK_NULLPTR(shape, KERNEL_STATUS_PARAM_INVALID,
-                           "Get input[%zu] shape failed.", i)
+      KERNEL_CHECK_NULLPTR(shape, KERNEL_STATUS_PARAM_INVALID, "Get input[%zu] shape failed.", i)
       shape->SetDimSizes(dims);
     }
 
+    KERNEL_LOG_INFO("Set input[%zu] addr[%lu] success.", i, io_addrs[addr_index]);
+    if (io_addrs[addr_index] == 0) {
+      continue;
+    }
     KERNEL_CHECK_FALSE((input->NumElements() >= 0), KERNEL_STATUS_PARAM_INVALID,
                        "Input[%zu] data elements number must be >= 0, "
                        "got size[%ld].", i, input->NumElements());
-    input->SetDataSize(std::max(
-        uint64_t(0), static_cast<uint64_t>(input->CalcDataSizeByShape())));
-    KERNEL_LOG_INFO("Set input[%zu] addr[%lu] success.", i, io_addrs[addr_index]);
+    input->SetDataSize(std::max(uint64_t(0), static_cast<uint64_t>(input->CalcDataSizeByShape())));
   }
 
   bool no_tiling = ext_info_msg.unknown_shape_output_index_addr.empty();
