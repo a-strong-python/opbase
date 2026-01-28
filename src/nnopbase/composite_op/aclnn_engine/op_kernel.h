@@ -331,7 +331,8 @@ public:
         }
         if (GetThreadLocalContext().cacheOpInfoSwitch_) {
             TaskInfo taskInfo = GetTaskInfo(*(res->tilingKey_), args);
-            ReportCacheOpInfo(taskInfo, args, opType_);
+            uint64_t attrId = GetAttrId(args);
+            ReportCacheOpInfo(taskInfo, args, opType_, attrId);
         }
         return rc;
     }
@@ -551,7 +552,8 @@ public:
         }
         if (GetThreadLocalContext().cacheOpInfoSwitch_) {
             TaskInfo taskInfo = GetTaskInfo(*(res->tilingKey_), args);
-            ReportCacheOpInfo(taskInfo, args, opType_);
+            uint64_t attrId = GetAttrId(args);
+            ReportCacheOpInfo(taskInfo, args, opType_, attrId);
         }
         {
             OpDfxGuard
@@ -607,7 +609,8 @@ public:
         }
         if (GetThreadLocalContext().cacheOpInfoSwitch_) {
             TaskInfo taskInfo = GetTaskInfo(*(res->tilingKey_), args);
-            ReportCacheOpInfo(taskInfo, args, opType_);
+            uint64_t attrId = GetAttrId(args);
+            ReportCacheOpInfo(taskInfo, args, opType_, attrId);
         }
         return ACLNN_SUCCESS;
     }
@@ -917,6 +920,29 @@ private:
     aclnnStatus BinLoadImpl(aclrtBinHandle &binHandle);
     aclnnStatus InitFunctionHandle(bool isLaunchWithTilingKey, uint64_t tilingKey);
     aclnnStatus JsonLoadImpl(nlohmann::json &jsonObj);
+
+    uint64_t GetAttrId(OpArgContext *args)
+    {
+        uint64_t attrId = 0;
+        if ((op::internal::opProfilingSwitch.level2ProfilingFlag) && (opKernel_ != nullptr)) {
+            // only level2 profiling need to report attr info
+            std::string attrStr;
+            if (args->ContainsOpArgType(op::OP_ATTR_ARG)) {
+                op::internal::ReportAttrInfo(
+                    *args->GetOpArg(op::OP_ATTR_ARG), attrStr, static_cast<OpKernel *>(opKernel_)->attrInfos_);
+                OP_LOGI("attrStr is %s after add attr value", attrStr.c_str());
+            }
+            OpArgList input = *args->GetOpArg(op::OP_INPUT_ARG);
+            input.VisitByNoReturn(
+                [&attrStr](size_t idx, OpArg &elem) { SummaryAttrArg(idx, elem, attrStr); });
+            OP_LOGI("attrStr is %s after add input tensor", attrStr.c_str());
+            attrStr +=
+                std::string("IsStaticKernel:") + (binType_ == BinType::STATIC_BIN ? std::string("true")
+                                                                                    : std::string("false"));
+            attrId = MsprofGetHashId(attrStr.c_str(), attrStr.size());
+        }
+        return attrId;
+    }
 
     void CollectMemSetTensor(OpArgContext *args, size_t inputNum, bool needAlign, MemsetVersion memsetVersion)
     {
