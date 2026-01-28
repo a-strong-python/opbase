@@ -34,12 +34,10 @@ struct ReduceSchAux {
     // reduce计算的数据类型
     using PromoteDType =
         typename OutputDType<OpDag, DataType, OpDag::ReduceOpPos, IsSameType<OpDag, void>::value>::T;
-    // 输出数据类型
-    using OutDType =
-        typename OutputDType<OpDag, DataType, OpDag::FunList::Size - 1, IsSameType<OpDag, void>::value>::T;
     constexpr static int32_t Dim = Pattern::Dim;
     constexpr static int32_t VL_ELEMS = Ops::Base::GetVRegSize() / sizeof(DataType);
     constexpr static uint64_t UB_BLOCK = Ops::Base::GetUbBlockSize();
+    constexpr static int32_t MIN_DTYPE_BYTES = OpDag::MinDtypeBytes;
 
 public:
     uint64_t loopAStartIndex_ = 0;
@@ -1069,7 +1067,7 @@ public:
     template <class T, class V>
     __aicore__ inline void CalculateViewRAMode(V& view)
     {
-        uint64_t alignedValue = (view.isBlockAligned == 1 ? (UB_BLOCK / sizeof(T)) : 1UL);
+        uint64_t alignedValue = (view.isBlockAligned == 1 ? (UB_BLOCK / MIN_DTYPE_BYTES) : 1UL);
         int64_t value = Ops::Base::CeilAlign(view.axis[0].repeat, alignedValue);
         view.axis[0].dstStride = 1;
         // 因A轴循环会重新触发shape计算，所以A轴的shape不需要统一到ubFactorA,但是R轴shape需要统一到ubFactorR
@@ -1167,28 +1165,11 @@ public:
         newView.axis[0].repeat = outLen;
         newView.axis[1].repeat = outRepeat;
 
-        if constexpr (IsSameType<OpDag, void>::value) {
-            CopyOutNoPostOp(newView, shape);
-        } else {
-            S newShape;
-            newShape.value[0] = 1;
-            // shape 大小需要根据输入的数据类型来定, 否则长度不对
-            newShape.value[1] = outRepeat * Ops::Base::CeilAlign(outLen, UB_BLOCK / sizeof(InDType));
-            RunPostOp<OpDag::ReduceOpPos>(aIndex, newView, newShape);
-        }
-    }
-
-    template <class V, class S>
-    __aicore__ inline void CopyOutNoPostOp(V& view, S& shape)
-    {
-        LocalTensor<OutDType> outTensor;
-        int64_t dimA = Pattern::TailA ? shape.value[1] : shape.value[0];
-        int64_t dimAAlign = Ops::Base::CeilAlign(dimA, static_cast<int64_t>(VL_ELEMS));
-        sch_->ReduceSch::template GetCacheAux(outTensor, (cacheCount_ - 1) * dimAAlign);
-        SetEvent<HardEvent::V_MTE3>(HardEvent::V_MTE3);
-        GlobalTensor<OutDType> globalTensor;
-        globalTensor.SetGlobalBuffer(reinterpret_cast<__gm__ OutDType*>(output_[0].GetPhyAddr(0)));
-        sch_->ReduceSch::template CopyOutAux(globalTensor, outTensor, view);
+        S newShape;
+        newShape.value[0] = 1;
+        // shape 大小需要根据输入的数据类型来定, 否则长度不对
+        newShape.value[1] = outRepeat * Ops::Base::CeilAlign(outLen, UB_BLOCK / sizeof(InDType));
+        RunPostOp<OpDag::ReduceOpPos>(aIndex, newView, newShape);
     }
 
     template <typename ElemOp, int pos, class V, class S>
@@ -1198,11 +1179,9 @@ public:
         using Input = typename ElemOp::Args::template At<1>;
         using Output = typename ElemOp::Args::template At<0>;
         static_assert(Placeholder::IsOutHolder<Output>::Value, "output args should be out holder");
-        static_assert(IsSameType<typename Output::DType, OutDType>::value,
-                      "CopyOut data type is inconsistent with Op data type.");
 
-        GlobalTensor<OutDType> globalTensor;
-        globalTensor.SetGlobalBuffer(reinterpret_cast<__gm__ OutDType*>(output_[Output::Pos].GetPhyAddr(0)));
+        GlobalTensor<Output::DType> globalTensor;
+        globalTensor.SetGlobalBuffer(reinterpret_cast<__gm__ Output::DType*>(output_[Output::Pos].GetPhyAddr(0)));
 
         if constexpr (Vec::IsReduceOp<typename Input::Fun>::Value) {
             SetEvent<HardEvent::V_MTE3>(HardEvent::V_MTE3);
@@ -1210,8 +1189,8 @@ public:
         } else {
             uint8_t bufId = GetPostBufId<GetFunOutputPos<Input>()>();
             uint8_t syncId = bufId + preBufNum_;
-            LocalTensor<OutDType> src =
-                sch_->ReduceSch::template AllocTensorAux<OutDType, GetFunOutputPos<Input>()>(bufId);
+            LocalTensor<Output::DType> src =
+                sch_->ReduceSch::template AllocTensorAux<Output::DType, GetFunOutputPos<Input>()>(bufId);
             GetTensor<TPosition::VECOUT>(syncId);
             sch_->ReduceSch::template CopyOutAux(globalTensor, src, view);
             ReleaseTensor<TPosition::VECOUT>(syncId);
