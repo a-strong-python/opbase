@@ -148,8 +148,6 @@ inline void CacheTensorForDfx(OpArg &tensor, FVector<const aclTensor*> &res)
 void ParseImplModeByJson(const nlohmann::json &singleBinJson, const std::string &jsonPath,
                          FVector<OpImplMode> &implModes);
 
-class OpKernel;
-
 class OpKernelBin {
 public:
     using TilingKey = uint64_t;
@@ -923,28 +921,7 @@ private:
     aclnnStatus InitFunctionHandle(bool isLaunchWithTilingKey, uint64_t tilingKey);
     aclnnStatus JsonLoadImpl(nlohmann::json &jsonObj);
 
-    uint64_t GetAttrId(OpArgContext *args)
-    {
-        uint64_t attrId = 0;
-        if ((op::internal::opProfilingSwitch.level2ProfilingFlag) && (opKernel_ != nullptr)) {
-            // only level2 profiling need to report attr info
-            std::string attrStr;
-            if (args->ContainsOpArgType(op::OP_ATTR_ARG)) {
-                op::internal::ReportAttrInfo(
-                    *args->GetOpArg(op::OP_ATTR_ARG), attrStr, static_cast<OpKernel *>(opKernel_)->attrInfos_);
-                OP_LOGI("attrStr is %s after add attr value", attrStr.c_str());
-            }
-            OpArgList input = *args->GetOpArg(op::OP_INPUT_ARG);
-            input.VisitByNoReturn(
-                [&attrStr](size_t idx, OpArg &elem) { SummaryAttrArg(idx, elem, attrStr); });
-            OP_LOGI("attrStr is %s after add input tensor", attrStr.c_str());
-            attrStr +=
-                std::string("IsStaticKernel:") + (binType_ == BinType::STATIC_BIN ? std::string("true")
-                                                                                    : std::string("false"));
-            attrId = MsprofGetHashId(attrStr.c_str(), attrStr.size());
-        }
-        return attrId;
-    }
+    uint64_t GetAttrId(OpArgContext *args);
 
     void CollectMemSetTensor(OpArgContext *args, size_t inputNum, bool needAlign, MemsetVersion memsetVersion)
     {
