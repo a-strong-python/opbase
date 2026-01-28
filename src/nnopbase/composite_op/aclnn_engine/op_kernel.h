@@ -148,6 +148,8 @@ inline void CacheTensorForDfx(OpArg &tensor, FVector<const aclTensor*> &res)
 void ParseImplModeByJson(const nlohmann::json &singleBinJson, const std::string &jsonPath,
                          FVector<OpImplMode> &implModes);
 
+class OpKernel;
+
 class OpKernelBin {
 public:
     using TilingKey = uint64_t;
