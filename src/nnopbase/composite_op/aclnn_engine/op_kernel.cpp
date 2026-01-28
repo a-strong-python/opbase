@@ -637,7 +637,7 @@ uint64_t OpKernelBin::GetAttrId(OpArgContext *args)
         OP_LOGI("attrStr is %s after add input tensor", attrStr.c_str());
         attrStr +=
             std::string("IsStaticKernel:") + (binType_ == BinType::STATIC_BIN ? std::string("true")
-                                                                                : std::string("false"));
+                                                                              : std::string("false"));
         attrId = MsprofGetHashId(attrStr.c_str(), attrStr.size());
     }
     return attrId;
