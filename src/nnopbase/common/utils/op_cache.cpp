@@ -415,15 +415,12 @@ inline uint64_t MurmurHash(const void* key, const int len, const uint32_t seed =
 static inline bool CheckHashBufCapacity(uint64_t &hashOffset, size_t addSize) {
     if (hashOffset + addSize > K_HASH_BUF_SIZE) {
         hashOffset = K_INVALID_HASH_OFFSET;
-        OP_LOGW(
-            "Hash buffer size is overflow, cur size: %lu, add size: %zu, capacity: %lu",
-            hashOffset, addSize, K_HASH_BUF_SIZE);
         return false;
     }
     return true;
 }
 
-static inline void OpCacheAddSeparator(char *hashBuf, uint64_t &hashOffset)
+static inline void OpCacheAddSeperator(char *hashBuf, uint64_t &hashOffset)
 {
     hashBuf[hashOffset] = ',';
     hashOffset += 1;
@@ -445,6 +442,17 @@ static inline void OpCacheAdd8Byte(const void *buf, char *hashBuf, uint64_t &has
 {
     *PtrCastTo<uint64_t>(hashBuf + hashOffset) = *PtrCastTo<uint64_t>(buf);
     hashOffset += sizeof(uint64_t);
+}
+
+static inline bool OpCahceAddShapeInfo(const op::Shape &shape, char *hashBuf, uint64_t &hashOffset) {
+    if (CheckHashBufCapacity(hashOffset, sizeof(int64_t) * shape.GetDimNum() + sizeof(uint8_t)) == false) {
+        return false;
+    }
+    for (size_t i = 0; i < shape.GetDimNum(); i++) {
+        OpCacheAdd8Byte(&shape[i], hashBuf, hashOffset);
+    }
+    OpCacheAddSeperator(hashBuf, hashOffset);
+    return true;
 }
 
 template <typename T>
@@ -499,8 +507,9 @@ void AddOpConfigInfoToBuf() {
     }
 }
 
-static void AddSeperator(OpCacheThreadLocalData *tlsData)
+void AddSeperator()
 {
+    OpCacheThreadLocalData *tlsData = &g_opCacheTlsData;
     if (tlsData->hashOffset + 1 > K_HASH_BUF_SIZE) {
         tlsData->hashOffset = K_INVALID_HASH_OFFSET;
         return;
@@ -509,10 +518,14 @@ static void AddSeperator(OpCacheThreadLocalData *tlsData)
     tlsData->hashOffset += 1;
 }
 
-void AddSeperator()
+static void AddSeperator(OpCacheThreadLocalData *tlsData)
 {
-    OpCacheThreadLocalData *tlsData = &g_opCacheTlsData;
-    AddSeperator(tlsData);
+    if (tlsData->hashOffset + 1 > K_HASH_BUF_SIZE) {
+        tlsData->hashOffset = K_INVALID_HASH_OFFSET;
+        return;
+    }
+    tlsData->hashBuf[tlsData->hashOffset] = ',';
+    tlsData->hashOffset += 1;
 }
 
 static void AddParamToBuf(const aclTensor *tensor, OpCacheThreadLocalData *tlsData)
@@ -524,43 +537,37 @@ static void AddParamToBuf(const aclTensor *tensor, OpCacheThreadLocalData *tlsDa
     char *hashBuf = tlsData->hashBuf;
     uint64_t &hashOffset = tlsData->hashOffset;
     AddAclTensorToCachedList(tensor, tlsData);
-
-    const op::Shape &viewShape = tensor->GetViewShape();
-    const op::Strides &strides = tensor->GetViewStrides();
-    const op::Shape &storageShape = tensor->GetStorageShape();
-    // view shape + separator + strides + separator + storage shape + separator
-    size_t shapeStridesInfoSize = viewShape.GetDimNum() * sizeof(int64_t) + sizeof(uint8_t) +
-                                  strides.size() * sizeof(int64_t) + sizeof(uint8_t) +
-                                  storageShape.GetDimNum() * sizeof(int64_t) + sizeof(uint8_t);
-    // data type + separator + offset + separator + format
-    size_t otherInfoSize = sizeof(uint32_t) + sizeof(uint8_t) + sizeof(int64_t) + sizeof(uint8_t) + sizeof(uint32_t);
-    if (CheckHashBufCapacity(hashOffset, shapeStridesInfoSize + otherInfoSize) == false) {
+    // view shape
+    if (OpCahceAddShapeInfo(tensor->GetViewShape(), hashBuf, hashOffset) == false) {
         return;
     }
-
-    // view shape
-    for (size_t i = 0; i < viewShape.GetDimNum(); i++) {
-        OpCacheAdd8Byte(&viewShape[i], hashBuf, hashOffset);
-    }
-    OpCacheAddSeparator(hashBuf, hashOffset);
     // view stride
+    auto &strides = tensor->GetViewStrides();
+    if (CheckHashBufCapacity(hashOffset, sizeof(int64_t) * strides.size() + sizeof(uint8_t)) == false) {
+        return;
+    }
     for (size_t i = 0; i < strides.size(); i++) {
         OpCacheAdd8Byte(&strides[i], hashBuf, hashOffset);
     }
-    OpCacheAddSeparator(hashBuf, hashOffset);
+    OpCacheAddSeperator(hashBuf, hashOffset);
     // storage shape
-    for (size_t i = 0; i < storageShape.GetDimNum(); i++) {
-        OpCacheAdd8Byte(&storageShape[i], hashBuf, hashOffset);
+    if (OpCahceAddShapeInfo(tensor->GetStorageShape(), hashBuf, hashOffset) == false) {
+        return;
     }
-    OpCacheAddSeparator(hashBuf, hashOffset);
+
+    const uint64_t addSize = sizeof(uint32_t) + sizeof(uint8_t) + sizeof(int64_t) + sizeof(uint8_t) + sizeof(uint32_t);
+    if ((hashOffset + addSize) > K_HASH_BUF_SIZE) {
+        hashOffset = K_INVALID_HASH_OFFSET;
+        return;
+    }
     // datatype
     op::DataType dataType = tensor->GetDataType();
     OpCacheAdd4Byte(&dataType, hashBuf, hashOffset);
-    OpCacheAddSeparator(hashBuf, hashOffset);
+    OpCacheAddSeperator(hashBuf, hashOffset);
     // offset
     int64_t offset = tensor->GetViewOffset();
     OpCacheAdd8Byte(&offset, hashBuf, hashOffset);
-    OpCacheAddSeparator(hashBuf, hashOffset);
+    OpCacheAddSeperator(hashBuf, hashOffset);
     // format
     op::Format viewFormat = tensor->GetViewFormat();
     OpCacheAdd4Byte(&viewFormat, hashBuf, hashOffset);
@@ -597,11 +604,11 @@ void AddParamToBuf(const aclScalar* scalar)
              OP_LOGW("Failed to memcpy in op cache."),
              ;);
     hashOffset += scalar->Size();
-    OpCacheAddSeparator(hashBuf, hashOffset);
+    OpCacheAddSeperator(hashBuf, hashOffset);
     // datatype
     op::DataType dataType = scalar->GetDataType();
     OpCacheAdd4Byte(&dataType, hashBuf, hashOffset);
-    OpCacheAddSeparator(hashBuf, hashOffset);
+    OpCacheAddSeperator(hashBuf, hashOffset);
 };
 
 void AddParamToBuf(aclScalar *scalar)
