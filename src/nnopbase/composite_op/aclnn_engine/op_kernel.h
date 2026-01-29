@@ -1378,15 +1378,24 @@ public:
         OP_LOGD("implMode %ld, determin %ld. tensor size %zu, dynamic size %zu, attr size %zu, value depend size %zu.",
                 implMode, determinConfig,
                 tensors.size(), dynamicCount.size(), attrsVec.size(), valueDependIndex_.size());
-        simpKey = NnopbaseFindStaticKernel(opTypeStr_.c_str(), (tensors.data()),
-            static_cast<int64_t>(tensors.size()),
-            dynamicIndex.data(),
-            dynamicCount.data(),
-            static_cast<int64_t>(dynamicCount.size()),
+        OP_LOGD("Finding static kernel with [aicNum %u, aivNum %u].",
+             GetThreadLocalContext().opConfigInfo_.aicNum_, GetThreadLocalContext().opConfigInfo_.aivNum_);
+        NnopbaseStaticTensorNumInfo tensorNumInfo;
+        tensorNumInfo.numTensors = static_cast<int64_t>(tensors.size());
+        tensorNumInfo.numDynamic = static_cast<int64_t>(dynamicCount.size());
+        tensorNumInfo.numAttrs = static_cast<int64_t>(attrsVec.size());
+        tensorNumInfo.numValueDepend = static_cast<int64_t>(valueDependIndex_.size());
+        NnopbaseStaticRuntimeInfo staticRuntimeInfo;
+        staticRuntimeInfo.opType = opTypeStr_;
+        staticRuntimeInfo.aicNum = GetThreadLocalContext().opConfigInfo_.aicNum_;
+        staticRuntimeInfo.aivNum = GetThreadLocalContext().opConfigInfo_.aivNum_;
+        staticRuntimeInfo.implMode = implMode;
+        staticRuntimeInfo.deterMode = determinConfig;
+        simpKey = NnopbaseFindStaticKernel((tensors.data()),
             const_cast<const NnopbaseAttrAddr **>(attrsVec.data()),
-            static_cast<int64_t>(attrsVec.size()),
-            implMode, determinConfig,
-            valueDependIndex_.data(), valueDependIndex_.size());
+            valueDependIndex_.data(),
+            &tensorNumInfo,
+            &staticRuntimeInfo);
         if (simpKey != nullptr) {
             OP_LOGD("Simp key is %s", simpKey);
         } else {
