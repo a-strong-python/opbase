@@ -776,7 +776,7 @@ void ReduceOpTiling::ComputeProgressUnitA(const uint64_t* shape)
     }
     uint64_t innerA = unitA_.inner / unitA_.step; // restore original innerA
     uint64_t outerA = unitA_.outer / CeilDiv(shape[unitA_.idx], unitA_.step) * shape[unitA_.idx];
-    if (unitA_.step >= sliceShape_[unitA_.idx]) {
+    if (unitA_.step < sliceShape_[unitA_.idx]) {
         outerA =
             unitA_.outer / sliceNum_[unitA_.idx] / CeilDiv(sliceShape_[unitA_.idx], unitA_.step) * shape[unitA_.idx];
     }
