@@ -82,6 +82,7 @@ public:
                              OpArgList &attrs)
     {
         OP_LOGI("Begin GetWorkspace, opType: %u", opType);
+        std::cout << "Begin GetWorkspace, opType: " << opType << std::endl;
         aclnnStatus ret = AclOpKernelInit(opType);
         if (ret != ACLNN_SUCCESS) {
             OP_LOGE(
@@ -91,13 +92,19 @@ public:
                 "Please confirm whether the current chip or version already supports the faulty operator.");
             return ret;
         }
+        std::cout << "aclnnStatus ret = AclOpKernelInit(opType);" << std::endl;
 
         OpKernel *kernel = GetKernel(opType);
+
+        std::cout << "OpKernel *kernel = GetKernel(opType);" << std::endl;
         if (kernel == nullptr) {
             OP_LOGE(ret, "Kernel Not Found. opType: %u", opType);
             return ACLNN_ERR_INNER;
         }
+
+        std::cout << "enter ret = kernel->GetWorkspace(size, num, inputs, outputs, attrs);" << std::endl;
         ret = kernel->GetWorkspace(size, num, inputs, outputs, attrs);
+        std::cout << "after ret = kernel->GetWorkspace(size, num, inputs, outputs, attrs);" << std::endl;
         if (ret != ACLNN_SUCCESS) {
             OP_LOGE(ret, "Kernel GetWorkspace failed. opType: %u", opType);
             return ret;

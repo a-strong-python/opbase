@@ -44,6 +44,7 @@ void FreeExtendTensorImpl(void *extendTensor)
 aclnnStatus AddKernelNodeToGraph(void *kn, void *graph)
 {
     OP_LOGI("graph %p, kernel node: %p", graph, kn);
+    std::cout << "graph: " << graph << ", kernel node: " << kn << std::endl;
     KernelGraph *g = static_cast<KernelGraph*>(graph);
     g->AddKernelNode(static_cast<KernelNode*>(kn));
     return ACL_SUCCESS;
@@ -54,6 +55,7 @@ void *BuildKernelNodeImpl(uint32_t opType,
                           FVector<aclTensor *> &aclOutputs,
                           FVector<aclTensor *> &aclWorkspace)
 {
+    std::cout << "enter BuildKernelNodeImpl(uint32_t opType, FVector<aclTensor *> &aclInputs, FVector<aclTensor *> &aclOutputs, FVector<aclTensor *> &aclWorkspace)" << std::endl;
     // KernelNode， KernelTensor derived from Object, so new will get memory from pool without nullptr.
     KernelNode *kn = new KernelNode(opType);
 
@@ -74,31 +76,45 @@ void *BuildKernelNodeImpl(uint32_t opType,
 
     const FVector<KernelTensor *, BASIC_NUM> &kts = kn->GetInputs();
 
+    std::cout << "input kernelTensor: " << std::endl;
     for (KernelTensor *kt : kts) {
         const aclTensor *tensor = kt->GetAclTensor();
+
+        std::cout << "KernelTensor(" << kt << "), aclTensor(" << tensor << "), ";
         if (tensor == nullptr) {
+            std::cout << std::endl;
             continue;
         }
 
+
         aclTensorExtend *extendTensor = static_cast<aclTensorExtend *>(tensor->GetExtend());
+        std::cout << " extendTensor(" << extendTensor << ").";
         if (extendTensor == nullptr) {
+            std::cout << std::endl;
             continue;
         }
 
         KernelTensor *ktp = extendTensor->GetKernelTensor();
+        std::cout << "extendTensor's KernelTensor kpt is: " << ktp;
         if (ktp == nullptr) {
+            std::cout << std::endl;
             continue;
         }
+        std::cout << std::endl;
         ktp->AddPeerTensor(kt);
         kt->AddPeerTensor(ktp);
     }
 
+    std::cout << "output kernelTensor: " << std::endl;
     for (auto &out : kn->GetOutputs()) {
+        std::cout << "KernelTensor(" << out << "), aclTensor(" << out->GetAclTensor() << "), origin extendTensor(";
         aclTensorExtend *extend = static_cast<aclTensorExtend *>(out->GetAclTensor()->GetExtend());
+        std::cout <<  extend << "). last extendTensor(";
         if (extend == nullptr) {
             aclTensorExtend *extendTensor = new aclTensorExtend;
             extendTensor->SetKernelTensor(out);
             out->GetAclTensor()->SetExtend(extendTensor);
+            std::cout << extendTensor << ")." << std::endl;
         } else {
             // 上一个l0算子的输出作为下一个l0算子的输出
             KernelTensor *outPeerTensor = extend->GetKernelTensor();
@@ -119,8 +135,11 @@ void *BuildKernelNodeImpl(uint32_t opType,
              * 目前不确定是否会有这样的场景，如果有的话，似乎把inplace_op作为other_op的一个输入，那么
              * normal_op的输出内存会在inplace_op使用完就有可能被复用，同时inplace_op的输出也会被额外分配一个内存。*/
             extend->SetKernelTensor(out);
+            std::cout << extend << ")." << std::endl;
         }
     }
+
+    std::cout << "end BuildKernelNodeImpl(uint32_t opType, FVector<aclTensor *> &aclInputs, FVector<aclTensor *> &aclOutputs, FVector<aclTensor *> &aclWorkspace)" << std::endl;
     return kn;
 }
 
@@ -163,6 +182,7 @@ aclnnStatus BuildGraph(void *graph,
                        OpArgList &workspace,
                        OpArgList &outputshape)
 {
+    std::cout << "enter BuildGraph(void *graph, uint32_t opType, OpArgList &inputs, OpArgList &outputs, OpArgList &workspace, OpArgList &outputshape)." << std::endl;
     FVector<aclTensor *> inputsList;
     FVector<aclTensor *> outputsList;
     FVector<aclTensor *> workspaceList;
@@ -172,10 +192,32 @@ aclnnStatus BuildGraph(void *graph,
     TraitsAclTensor(workspaceList, workspace);
     TraitsAclTensor(workspaceList, outputshape);
 
+    std::cout << "inputs: " << std::endl;
+    for(int i = 0; i<inputsList.size(); i++){
+        std::cout << inputsList[i] << std::endl;
+    }
+    std::cout << "outputs: " << std::endl;
+    for(int i = 0; i<outputsList.size(); i++){
+        std::cout << outputsList[i] << std::endl;
+    }
+    std::cout << "workspaceList(workspace): " << std::endl;
+    for(int i = 0; i<workspaceList.size(); i++){
+        std::cout << workspaceList[i] << std::endl;
+    }
+    std::cout << "workspaceList(outputshape): " << std::endl;
+    for(int i = 0; i<workspaceList.size(); i++){
+        std::cout << workspaceList[i] << std::endl;
+    }
+
     void *kn = BuildKernelNodeImpl(opType, inputsList, outputsList, workspaceList);
+
+    std::cout << "after BuildKernelNodeImpl(opType, inputsList, outputsList, workspaceList); kernelNode is: " << kn << std::endl;
+    std::cout << "current garph is: " << graph << std::endl;
+
     if (kn != nullptr) {
         AddKernelNodeToGraph(kn, graph);
     }
+    std::cout << "end BuildGraph(void *graph, uint32_t opType, OpArgList &inputs, OpArgList &outputs, OpArgList &workspace, OpArgList &outputshape)." << std::endl;
     return ACL_SUCCESS;
 }
 

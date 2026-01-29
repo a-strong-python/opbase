@@ -526,7 +526,11 @@ aclnnStatus OpKernelBin::GetBinJson(nlohmann::json &jsonObj)
 
 aclnnStatus OpKernelBin::JsonLoadImpl(nlohmann::json &jsonObj)
 {
+    std::cout << "enter OpKernelBin::JsonLoadImpl(nlohmann::json &jsonObj)" << std::endl;
+
+    std::cout << "json data: " << std::endl;
     auto ret = GetBinJson(jsonObj);
+    // std::cout << jsonObj.dump(4) << std::endl;
     CHECK_COND(ret == ACLNN_SUCCESS, ACLNN_ERR_INNER, "failed to get op kenrel bin json [%s]", jsonPath_.c_str());
 
     if (jsonObj.contains("intercoreSync") && jsonObj["intercoreSync"] == 1) {
@@ -585,6 +589,8 @@ aclnnStatus OpKernelBin::JsonLoadImpl(nlohmann::json &jsonObj)
     SetMemSetFlagFromJson();
 
     ParseKernelDfxConfig(jsonObj);
+
+    std::cout << "end OpKernelBin::JsonLoadImpl(nlohmann::json &jsonObj)" << std::endl;
     return ACLNN_SUCCESS;
 }
 

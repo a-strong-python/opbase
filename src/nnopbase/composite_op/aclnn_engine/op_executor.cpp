@@ -1275,6 +1275,7 @@ void *aclOpExecutor::GetGraph()
 
 void aclOpExecutor::AddToKernelLauncherList(op::KernelLauncher *obj)
 {
+    std::cout << "aclOpExecutor::AddToKernelLauncherList(op::KernelLauncher *obj) is: " << obj << std::endl;
     kernelLaunchObjList_.emplace_back(obj);
 }
 
@@ -1495,6 +1496,7 @@ aclnnStatus InferShape(uint32_t optype, op::OpArgList &inputs, op::OpArgList &ou
 aclnnStatus CreatAiCoreKernelLauncher([[maybe_unused]] const char *l0Name, uint32_t opType,
     aclOpExecutor *executor, op::OpArgContext *args)
 {
+    std::cout << "CreatAiCoreKernelLauncher(l0Name(" << l0Name << "), opType(" << opType << "), executor(" << executor << "), op::OpArgContext *args(" << args << "))." << std::endl;
     CHECK_RET(args != nullptr && executor != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     op::internal::ProfilingInfoId profilingInfoId;
     op::internal::SetOpImplModeCtx(*args->GetOpArg(op::OP_OPTION_ARG));
@@ -1513,6 +1515,7 @@ aclnnStatus CreatAiCoreKernelLauncher([[maybe_unused]] const char *l0Name, uint3
             *args->GetOpArg(op::OP_OUTPUT_ARG),
             *args->GetOpArg(op::OP_WORKSPACE_ARG));
     } else {
+        std::cout << "!=args->ContainsOpArgType(op::OP_WORKSPACE_ARG)" << std::endl;
         aclTensorList *workspace = nullptr;
         op::internal::GetLauncherCtx().ClearTilingCache();
         addToLaunchRet = op::internal::GetWorkspace(opType,
@@ -1521,17 +1524,25 @@ aclnnStatus CreatAiCoreKernelLauncher([[maybe_unused]] const char *l0Name, uint3
             *args->GetOpArg(op::OP_INPUT_ARG),
             *args->GetOpArg(op::OP_OUTPUT_ARG),
             *args->GetOpArg(op::OP_ATTR_ARG));
+
+        std::cout << "aclTensorList *workspace is: " << workspace << std::endl;
         args->AppendOpWorkspaceArg(workspace);
         auto *launcher = new op::AiCoreKernelLauncher{opType, op::AI_CORE, profilingInfoId, executor, args};
+
+        std::cout << "after new op::AiCoreKernelLauncher{opType, op::AI_CORE, profilingInfoId, executor, args} launcher is: " << launcher << std::endl;
         launcher->SaveLaunchCtx(std::move(op::internal::GetLauncherCtx()));
 
         executor->AddToKernelLauncherList(launcher);
+
+        std::cout << "enter op::internal::BuildGraph(executor->GetGraph()...)" << std::endl;
+        std::cout << "before BuildGraph executor->GetGraph is: " << executor->GetGraph() << std::endl;
         op::internal::BuildGraph(executor->GetGraph(),
             opType,
             *args->GetOpArg(op::OP_INPUT_ARG),
             *args->GetOpArg(op::OP_OUTPUT_ARG),
             *args->GetOpArg(op::OP_WORKSPACE_ARG),
             *args->GetOpArg(op::OP_OUTSHAPE_ARG));
+        std::cout << "end op::internal::BuildGraph(executor->GetGraph()...)" << std::endl;
     }
     return addToLaunchRet;
 }
