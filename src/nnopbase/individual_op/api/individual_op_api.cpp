@@ -788,7 +788,8 @@ const NnopbaseChar *NnopbaseFindStaticKernel(const NnopbaseChar *opType,
                                              int64_t implMode,
                                              int64_t deterMode,
                                              const int64_t valueDepend[],
-                                             int64_t numValueDepend)
+                                             int64_t numValueDepend,
+                                             int32_t aicNum, int32_t aivNum)
 {
     {
         const std::lock_guard<std::mutex> lock(g_nnopbaseInitMtx);
@@ -812,8 +813,9 @@ const NnopbaseChar *NnopbaseFindStaticKernel(const NnopbaseChar *opType,
     OP_LOGI("OpType is %s, hashkey is %lu.", regInfoKey.opType.c_str(), regInfoKey.hashKey);
     verKey = NnopbaseCollecterGenStaticKey(verKey, &regInfoKey, &tensorNumInfo, tensors,
                                            attrs, implMode, deterMode, valueDepend);
+    NnopbaseCoreNum coreNum {aicNum, aivNum};
     return NnopbaseCollecterGetSimplifiedKey(regInfoKey.opType.c_str(), regInfoKey.hashKey, verbose,
-                                       uint32_t(verKey - verbose));
+                                       uint32_t(verKey - verbose), &coreNum);
 }
 
 aclnnStatus NnopbaseGetStreamAndEvent(const rtStream_t stream, rtStream_t *subStream,
