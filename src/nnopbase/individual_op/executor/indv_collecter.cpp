@@ -202,6 +202,16 @@ std::string GetOpSoPackageName(const std::string &path) {
   // 内置算子包名
   return "built-in";
 }
+
+bool MatchBinWithCoreNum(const NnopbaseBinInfo *const binInfo, const NnopbaseCoreNum *const coreNum)
+{
+    // 不具备额外校验的条件或未使能校验，直接返回匹配成功
+    if (coreNum == nullptr || binInfo->extraKernelDesc == nullptr || binInfo->extraKernelDesc->coreNum == nullptr) { return true; }
+    const auto &binCoreNum = binInfo->extraKernelDesc->coreNum;
+    // 控核场景必须保证aic/aiv核数与当前核数相等
+    return (binCoreNum->aivNum == coreNum->aivNum)
+        && ((binCoreNum->aicNum == coreNum->aicNum));
+}
 } // namespace
 
 #ifdef __cplusplus
@@ -294,7 +304,8 @@ const NnopbaseChar *NnopbaseCollecterGetSimplifiedKey(const NnopbaseChar *const 
         return nullptr;
     }
     const size_t hashKey = NnopbaseHashBinary(verbose, static_cast<size_t>(verbLen)) % NNOPBASE_NORM_MAX_BIN_BUCKETS;
-    const NnopbaseBinInfo* binInfo = NnopbaseCollecterFindBinInfo(regInfo, hashKey, verbose, verbLen);
+    auto coreNum = NnopbaseCoreNum({ 10, 10 }); // 打桩调试用，待整改
+    const NnopbaseBinInfo* binInfo = NnopbaseCollecterFindBinInfo(regInfo, hashKey, verbose, verbLen, &coreNum);
     if (binInfo == nullptr) {
         return nullptr;
     }
@@ -310,10 +321,12 @@ aclnnStatus NnopbaseCollecterSetTiling(const NnopbaseJsonInfo &jsonInfo, TilingF
     if (opImpl != nullptr) {
         // check null at executor, some op no rt2 tiling
         *tiling = reinterpret_cast<TilingFun>(opImpl->tiling);
+        OP_LOGI("Get opImpl of %s success, tiling func is nullptr : %d", jsonInfo.opType.c_str(), opImpl->tiling == nullptr);
     } else {
+        OP_LOGW("Get tiling func of %s failed, opImpl is nullptr.", jsonInfo.opType.c_str());
         *tiling = nullptr;
     }
-    OP_LOGI("%s get tiling func from gert::DefaultOpImplSpaceRegistry.", jsonInfo.opType.c_str());
+    OP_LOGI("%s get tiling func from gert::DefaultOpImplSpaceRegistryV2.", jsonInfo.opType.c_str());
     return OK;
 }
 
@@ -658,7 +671,9 @@ aclnnStatus NnopbaseCollecterAddBinInfo(const string &key, NnopbaseRegInfo *cons
     // incremental update static bin
     if (jsonInfo.isStaticShape) {
         size_t hashKey = NnopbaseHashBinary(verbose, len) % NNOPBASE_NORM_MAX_BIN_BUCKETS;
-        NnopbaseBinInfo *findBin = NnopbaseCollecterFindBinInfo(regInfo, hashKey, verbose, len);
+        auto &coreNum = jsonInfo.extraKernelDesc.coreNum;
+        NnopbaseBinInfo *findBin = 
+            NnopbaseCollecterFindBinInfo(regInfo, hashKey, verbose, len, coreNum.get());
         if (findBin != nullptr) {
             OP_LOGI("%s binInfo already exists, no need to add.", regInfo->key.opType.c_str());
             return OK;
@@ -671,7 +686,7 @@ aclnnStatus NnopbaseCollecterAddBinInfo(const string &key, NnopbaseRegInfo *cons
     binInfo->simplifiedKey = key;
     binInfo->coreType = jsonInfo.coreType;
     binInfo->isStaticShape = jsonInfo.isStaticShape;
-    binInfo->blockDim = jsonInfo.blockDim;
+    binInfo->numBlocks = jsonInfo.numBlocks;
     binInfo->kernelName = jsonInfo.kernelName;
     binInfo->multiKernelType = jsonInfo.multiKernelType;
     binInfo->loadBinInfoType = jsonInfo.loadBinInfoType;
@@ -679,19 +694,32 @@ aclnnStatus NnopbaseCollecterAddBinInfo(const string &key, NnopbaseRegInfo *cons
         binInfo->binLen = jsonInfo.binLen;
         binInfo->bin = jsonInfo.bin;
     }
-    if (!jsonInfo.runInfo.tilingData.empty()) {
-        binInfo->runInfoPtr = std::make_shared<StaticKernelJsonRunInfo>(jsonInfo.runInfo);
-        OP_LOGI("Update runInfo of json to binInfo, aicpuBlockDim %u, blockDim %u,"
-        " localMemorySize %u scheduleMode %u, tilingCond %u tilingKey %llu clearAtomic %d workspaceSizesNum:%zu",
-            binInfo->runInfoPtr->aicpuBlockDim,
-            binInfo->runInfoPtr->blockDim,
-            binInfo->runInfoPtr->localMemorySize,
-            binInfo->runInfoPtr->scheduleMode,
-            binInfo->runInfoPtr->tilingCond,
-            binInfo->runInfoPtr->tilingKey,
-            binInfo->runInfoPtr->clearAtomic,
-            binInfo->runInfoPtr->workspaceSizesNum
-        );
+    auto &runInfo = jsonInfo.extraKernelDesc.runInfo;
+    auto &coreNum = jsonInfo.extraKernelDesc.coreNum;
+    if (runInfo != nullptr) {
+        if (binInfo->extraKernelDesc == nullptr) {
+            binInfo->extraKernelDesc = std::make_shared<ExtraKernelDesc>();
+        }
+        if (runInfo != nullptr && runInfo->tilingData.empty()) {
+            binInfo->extraKernelDesc->runInfo = std::make_unique<StaticKernelJsonRunInfo>(*runInfo);
+            OP_LOGI("Update runInfo of json to binInfo, aicpuNumBlocks %u, numBlocks %u,"
+                " localMemorySize %u scheduleMode %u, tilingCond %u tilingKey %llu clearAtomic %d workspaceSizesNum:%zu",
+                    binInfo->extraKernelDesc->runInfo->aicpuNumBlocks,
+                    binInfo->extraKernelDesc->runInfo->numBlocks,
+                    binInfo->extraKernelDesc->runInfo->localMemorySize,
+                    binInfo->extraKernelDesc->runInfo->scheduleMode,
+                    binInfo->extraKernelDesc->runInfo->tilingCond,
+                    binInfo->extraKernelDesc->runInfo->tilingKey,
+                    binInfo->extraKernelDesc->runInfo->clearAtomic,
+                    binInfo->extraKernelDesc->runInfo->workspaceSizesNum
+                );
+        }
+    }
+    if (coreNum != nullptr) {
+        if (binInfo->extraKernelDesc == nullptr) {
+            binInfo->extraKernelDesc = std::make_shared<ExtraKernelDesc>();
+        }
+        binInfo->extraKernelDesc->coreNum = std::make_unique<NnopbaseCoreNum>(NnopbaseCoreNum{coreNum->aicNum, coreNum->aivNum});
     }
 
     auto vec = op::internal::PtrCastTo<gert::ContinuousVector>(binInfo->staticWorkspaceSizes);
@@ -705,38 +733,52 @@ aclnnStatus NnopbaseCollecterAddBinInfo(const string &key, NnopbaseRegInfo *cons
     return OK;
 }
 
-aclnnStatus NnopbaseUpdateStaticJsonRunInfo(NnopbaseJsonInfo &jsonInfo)
+aclnnStatus UpdateStaticJsonExtraInfo(NnopbaseJsonInfo &jsonInfo)
 {
     std::string staticKernelBinPath = jsonInfo.path;
+    const size_t pos = staticKernelBinPath.find(".o");
+    if (pos == std::string::npos) {
+        return ACLNN_ERR_PARAM_INVALID;
+    }
+    std::string staticKernelJsonPath = staticKernelBinPath.substr(0U, pos +1U) + "json";
+    nlohmann::json staticKernelRunInfoConfig;
+    if (NnopbaseReadJsonConfig(staticKernelJsonPath, staticKernelRunInfoConfig) != OK) {
+        return ACLNN_ERR_PARAM_INVALID;
+    }
+    OP_LOGI("Read json static kernel json info success  %s", staticKernelJsonPath.c_str());
+    auto &kernelDesc = jsonInfo.extraKernelDesc;
     try {
-        const size_t pos = staticKernelBinPath.find(".o");
-        if (pos == std::string::npos) {
-            return ACLNN_ERR_PARAM_INVALID;
-        }
-        std::string staticKernelJsonPath = staticKernelBinPath.substr(0U, pos +1U) + "json";
-        nlohmann::json staticKernelRunInfoConfig;
-        if (NnopbaseReadJsonConfig(staticKernelJsonPath, staticKernelRunInfoConfig) != OK) {
-            return ACLNN_ERR_PARAM_INVALID;
-        }
-        OP_LOGI("Read json static kernel json info success  %s", staticKernelJsonPath.c_str());
-        auto &runInfo = staticKernelRunInfoConfig["runInfo"];
-        jsonInfo.runInfo.aicpuBlockDim = runInfo["aicpu_block_dim"].get<uint32_t>();
-        jsonInfo.runInfo.blockDim = runInfo["block_dim"].get<uint32_t>();
-        jsonInfo.runInfo.localMemorySize = runInfo["local_memory_size"].get<uint32_t>();
-        jsonInfo.runInfo.scheduleMode = runInfo["schedule_mode"].get<uint32_t>();
-        jsonInfo.runInfo.tilingCond = runInfo["tiling_cond"].get<uint32_t>();
-        jsonInfo.runInfo.tilingKey = runInfo["tiling_key"].get<uint64_t>();
-        jsonInfo.runInfo.clearAtomic = runInfo["clear_atomic"].get<uint32_t>();
-        std::string tilingData = runInfo["tiling_data"].get<std::string>();
-        jsonInfo.runInfo.workspaceSizesNum = staticKernelRunInfoConfig["workspace"]["num"].get<size_t>();
-        HexDecode(tilingData, jsonInfo.runInfo.tilingData);
-        jsonInfo.runInfo.workspaceSizes.resize(jsonInfo.runInfo.workspaceSizesNum);
-        for (size_t i = 0U; i < jsonInfo.runInfo.workspaceSizesNum; ++i) {
-            jsonInfo.runInfo.workspaceSizes[i] = staticKernelRunInfoConfig["workspace"]["size"][i].get<size_t>();
+        if (staticKernelRunInfoConfig.contains("runInfo")) {
+            auto &runInfo = staticKernelRunInfoConfig["runInfo"];
+            kernelDesc.runInfo = std::make_unique<StaticKernelJsonRunInfo>();
+            kernelDesc.runInfo->aicpuNumBlocks = runInfo["aicpu_block_dim"].get<uint32_t>();
+            kernelDesc.runInfo->numBlocks = runInfo["block_dim"].get<uint32_t>();
+            kernelDesc.runInfo->localMemorySize = runInfo["local_memory_size"].get<uint32_t>();
+            kernelDesc.runInfo->scheduleMode = runInfo["schedule_mode"].get<uint32_t>();
+            kernelDesc.runInfo->tilingCond = runInfo["tiling_cond"].get<uint32_t>();
+            kernelDesc.runInfo->tilingKey = runInfo["tiling_key"].get<uint64_t>();
+            kernelDesc.runInfo->clearAtomic = runInfo["clear_atomic"].get<uint32_t>();
+            std::string tilingData = runInfo["tiling_data"].get<std::string>();
+            kernelDesc.runInfo->workspaceSizesNum = staticKernelRunInfoConfig["workspace"]["num"].get<size_t>();
+            HexDecode(tilingData, kernelDesc.runInfo->tilingData);
+            kernelDesc.runInfo->workspaceSizes.resize(kernelDesc.runInfo->workspaceSizesNum);
+            for (size_t i = 0U; i < kernelDesc.runInfo->workspaceSizesNum; ++i) {
+                kernelDesc.runInfo->workspaceSizes[i] = staticKernelRunInfoConfig["workspace"]["size"][i].get<size_t>();
+            }
         }
     } catch (const nlohmann::json::exception &e) {
         OP_LOGW("Read op %s jsonfile runInfo failed, reason %s", jsonInfo.opType.c_str(), e.what());
-        return ACLNN_ERR_PARAM_INVALID;
+    }
+    try {
+        if (staticKernelRunInfoConfig.contains("platform_info")) {
+            auto &platformInfo = staticKernelRunInfoConfig["platform_info"];
+            kernelDesc.coreNum = std::make_unique<NnopbaseCoreNum>();
+            kernelDesc.coreNum->aicNum = platformInfo["cube_core_cnt"].get<uint32_t>();
+            kernelDesc.coreNum->aicNum = platformInfo["vector_core_cnt"].get<uint32_t>();
+
+        }
+    } catch (const nlohmann::json::exception &e) {
+        OP_LOGW("Read op %s jsonfile platform_info failed, reason %s", jsonInfo.opType.c_str(), e.what());
     }
     return OK;
 }
@@ -758,7 +800,8 @@ void NnopbaseCollecterInsertBinInfo(NnopbaseRegInfo *const regInfo, NnopbaseBinI
 
 // 一样的key，会优先选择先放入hash表的
 NnopbaseBinInfo* NnopbaseCollecterFindBinInfo(NnopbaseRegInfo *const regInfo, const size_t hashKey,
-                                              const NnopbaseUChar *const verbose, const uint32_t verbLen)
+                                              const NnopbaseUChar *const verbose, const uint32_t verbLen,
+                                              const NnopbaseCoreNum *const coreNum)
 {
     OP_LOGI("Start find binInfo, opType is %s, hashKey is %zu, verbLen is %u.", regInfo->key.opType.c_str(),
             hashKey, verbLen);
@@ -787,7 +830,7 @@ NnopbaseBinInfo* NnopbaseCollecterFindBinInfo(NnopbaseRegInfo *const regInfo, co
                 break;
             }
         }
-        if (i == verbLen) {
+        if (i == verbLen && MatchBinWithCoreNum(binInfo, coreNum)) {
             regInfo->binTbl.buckets[hashKey].isVist = false;
             OP_LOGI("Found %s binInfo, hashKey is %zu.", regInfo->key.opType.c_str(), hashKey);
             return binInfo;
@@ -1126,7 +1169,7 @@ aclnnStatus NnopbaseUpdateStaticJsonInfo(nlohmann::json &binInfo, NnopbaseJsonIn
     jsonInfo.isStaticShape = true;
     try {
         auto binDesc = binInfo["binDesc"];
-        jsonInfo.blockDim = binDesc["blockDim"].get<uint32_t>();
+        jsonInfo.numBlocks = binDesc["numBlocks"].get<uint32_t>();
         jsonInfo.kernelName = binDesc["kernelName"].get<std::string>();
         jsonInfo.workspaceSizeNum = binDesc["workspace"].size();
         if (binDesc["workspace"].size() <= NNOPBASE_NORM_MAX_WORKSPACE_NUMS) {
@@ -1162,8 +1205,8 @@ aclnnStatus NnopbaseCollecterReadDebugKernelOpInfoConfig(NnopbaseBinCollecter *c
                 OP_LOGW("Read op %s jsonfile failed.", jsonInfo.opType.c_str());
                 continue;
             }
-            if (NnopbaseUpdateStaticJsonRunInfo(jsonInfo) != OK) {
-                OP_LOGW("Read op %s static json runInfo failed.", jsonInfo.opType.c_str());
+            if (UpdateStaticJsonExtraInfo(jsonInfo) != OK) {
+                OP_LOGW("Read op %s static extra info failed.", jsonInfo.opType.c_str());
             }
             NNOPBASE_ASSERT_OK_RETVAL(NnopbaseCollecterAddRepoInfos(collecter, jsonInfo, oppImplVersion));
         }
@@ -1207,11 +1250,11 @@ aclnnStatus NnopbaseCollecterReadDynamicKernelOpInfoConfig(NnopbaseBinCollecter 
 
 aclnnStatus NnopbaseUpdateStaticBinJsonInfos(NnopbaseBinCollecter *const collecter, const NnopbaseChar *const opType)
 {
-    // 将运行态添加的静态算子信息注册到collecter中
+    // 将运行态添加的静态库算子信息注册到collecter中
     const auto allOpBinaryDesc = nnopbase::OpBinaryResourceManager::GetInstance().GetAllOpBinaryDesc();
     auto iter = allOpBinaryDesc.find(ge::AscendString(opType));
     if (iter != allOpBinaryDesc.end()) {
-        OP_LOGI("Update static kernel info, opType: %s", opType);
+        OP_LOGI("Update static library kernel info, opType: %s", opType);
         const nlohmann::json &opJsonDesc = iter->second;
         for (auto binInfo : opJsonDesc["binList"]) {
             NnopbaseJsonInfo jsonInfo;
@@ -1247,7 +1290,7 @@ aclnnStatus NnopbaseCollecterReadStaticKernelOpInfoConfig(NnopbaseBinCollecter *
                 OP_LOGW("Read op %s jsonfile failed.", jsonInfo.opType.c_str());
                 continue;
             }
-            if (NnopbaseUpdateStaticJsonRunInfo(jsonInfo) != OK) {
+            if (UpdateStaticJsonExtraInfo(jsonInfo) != OK) {
                 // 不是每个静态json都包含runInfo字段，该字段是否存在不影响staticBin的增改
                 OP_LOGW("Read op %s static json runInfo failed.", jsonInfo.opType.c_str());
             }
