@@ -16,7 +16,7 @@
 #include <fstream>
 #include "opdev/op_log.h"
 #include "opdev/op_errno.h"
-
+#include "platform/platform_info.h"
 #include "tiling_context_to_json.h"
 #include "ini_parse.h"
 
@@ -179,6 +179,21 @@ int32_t DumpJson(const std::set<nlohmann::json> &gOpInfoStatistics, const OpInfo
     return ret;
 }
 
+void AddPlatformInfoToJson(nlohmann::json &opJson, const gert::TilingContext *ctx)
+{
+    auto platformInfo = ctx->GetPlatformInfo();
+    if (platformInfo != nullptr) {
+        const std::string socInfoKey = "SoCInfo";
+        const std::string vecCoreCntKey = "vector_core_cnt";
+        const std::string cubeCoreCntKey = "cube_core_cnt";
+        std::map<std::string, std::string> res;
+        if (platformInfo->GetPlatformResWithLock(socInfoKey, res)) {
+            opJson["platform_info"]["vector_core_cnt"] = std::stoi(res[vecCoreCntKey]);
+            opJson["platform_info"]["cube_core_cnt"] = std::stoi(res[cubeCoreCntKey]);
+        }
+    }
+}
+
 void AddJsonToOpInfoCompile(const nlohmann::json &opJson)
 {
     if (g_opTypeBlackList.find(opJson["op_type"]) == g_opTypeBlackList.cend()) {
@@ -260,6 +275,7 @@ int32_t OpInfoSerialize(const gert::TilingContext *ctx, const aclnnOpInfoRecord:
         if (jsonDebug.is_null()) {
             return 0;
         }
+        AddPlatformInfoToJson(jsonDebug, ctx);
         jsonDebug["impl_mode"] = opt.impl_mode;
         jsonDebug["deterministic"] = opt.deterministic ? "true" : "false";
         std::lock_guard<std::mutex> lck(g_opInfoStatisticsLck);

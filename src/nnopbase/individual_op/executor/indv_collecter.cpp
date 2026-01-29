@@ -189,6 +189,15 @@ std::string GetOpSoPackageName(const std::string &path) {
   // 内置算子包名
   return "built-in";
 }
+
+bool MatchExtraBinDesc(const NnopbaseBinInfo *const binInfo, const ExtraBinDesc *const extraBinDesc)
+{
+    // 不具备额外校验的条件或未使能校验，直接返回匹配成功
+    if (extraBinDesc == nullptr || binInfo->extraBinDesc == nullptr || !extraBinDesc->findBinWithExtraInfo) { return true; }
+    auto binDesc = binInfo.extraBinDesc;
+    // 控核场景必须保证aic/aiv核数与当前核数相等
+    return (binDesc->aivNumBlocks == extraBinDesc->aivNumBlocks) && ((binDesc.aicNumBlocks == extraBinDesc->aicNumBlocks));
+}
 } // namespace
 
 #ifdef __cplusplus
@@ -281,7 +290,8 @@ const NnopbaseChar *NnopbaseCollecterGetSimplifiedKey(const NnopbaseChar *const 
         return nullptr;
     }
     const size_t hashKey = NnopbaseHashBinary(verbose, static_cast<size_t>(verbLen)) % NNOPBASE_NORM_MAX_BIN_BUCKETS;
-    const NnopbaseBinInfo* binInfo = NnopbaseCollecterFindBinInfo(regInfo, hashKey, verbose, verbLen);
+    ExtraBinDesc binDesc { 10, 10, false}; // 打桩调试用，待整改
+    const NnopbaseBinInfo* binInfo = NnopbaseCollecterFindBinInfo(regInfo, hashKey, verbose, verbLen, &binDesc);
     if (binInfo == nullptr) {
         return nullptr;
     }
@@ -297,10 +307,12 @@ aclnnStatus NnopbaseCollecterSetTiling(const NnopbaseJsonInfo &jsonInfo, TilingF
     if (opImpl != nullptr) {
         // check null at executor, some op no rt2 tiling
         *tiling = reinterpret_cast<TilingFun>(opImpl->tiling);
+        OP_LOGI("Get opImpl of %s success, tiling func is nullptr : %d", jsonInfo.opType.c_str(), opImpl->tiling == nullptr);
     } else {
+        OP_LOGW("Get tiling func of %s failed, opImpl is nullptr.", jsonInfo.opType.c_str());
         *tiling = nullptr;
     }
-    OP_LOGI("%s get tiling func from gert::DefaultOpImplSpaceRegistry.", jsonInfo.opType.c_str());
+    OP_LOGI("%s get tiling func from gert::DefaultOpImplSpaceRegistryV2.", jsonInfo.opType.c_str());
     return OK;
 }
 
@@ -645,7 +657,13 @@ aclnnStatus NnopbaseCollecterAddBinInfo(const string &key, NnopbaseRegInfo *cons
     // incremental update static bin
     if (jsonInfo.isStaticShape) {
         size_t hashKey = NnopbaseHashBinary(verbose, len) % NNOPBASE_NORM_MAX_BIN_BUCKETS;
-        NnopbaseBinInfo *findBin = NnopbaseCollecterFindBinInfo(regInfo, hashKey, verbose, len);
+        ExtraBinDesc binDesc { 0, 0, false };
+        if (jsonInfo.binDesc != nullptr) {
+            binDesc.aicNumBlocks = jsonInfo.binDesc->aicNumBlocks;
+            binDesc.aivNumBlocks = jsonInfo.binDesc->aivNumBlocks;
+            binDesc.findBinWithExtraInfo = jsonInfo.binDesc->findBinWithExtraInfo;
+        }
+        NnopbaseBinInfo *findBin = NnopbaseCollecterFindBinInfo(regInfo, hashKey, verbose, len, &binDesc);
         if (findBin != nullptr) {
             OP_LOGI("%s binInfo already exists, no need to add.", regInfo->key.opType.c_str());
             return OK;
@@ -658,7 +676,7 @@ aclnnStatus NnopbaseCollecterAddBinInfo(const string &key, NnopbaseRegInfo *cons
     binInfo->simplifiedKey = key;
     binInfo->coreType = jsonInfo.coreType;
     binInfo->isStaticShape = jsonInfo.isStaticShape;
-    binInfo->blockDim = jsonInfo.blockDim;
+    binInfo->numBlocks = jsonInfo.numBlocks;
     binInfo->kernelName = jsonInfo.kernelName;
     binInfo->multiKernelType = jsonInfo.multiKernelType;
     binInfo->loadBinInfoType = jsonInfo.loadBinInfoType;
@@ -695,7 +713,8 @@ void NnopbaseCollecterInsertBinInfo(NnopbaseRegInfo *const regInfo, NnopbaseBinI
 
 // 一样的key，会优先选择先放入hash表的
 NnopbaseBinInfo* NnopbaseCollecterFindBinInfo(NnopbaseRegInfo *const regInfo, const size_t hashKey,
-                                              const NnopbaseUChar *const verbose, const uint32_t verbLen)
+                                              const NnopbaseUChar *const verbose, const uint32_t verbLen,
+                                              const ExtraBinDesc * const extraBinDesc = nullptr)
 {
     OP_LOGI("Start find binInfo, opType is %s, hashKey is %zu, verbLen is %u.", regInfo->key.opType.c_str(),
             hashKey, verbLen);
@@ -724,7 +743,7 @@ NnopbaseBinInfo* NnopbaseCollecterFindBinInfo(NnopbaseRegInfo *const regInfo, co
                 break;
             }
         }
-        if (i == verbLen) {
+        if (i == verbLen && MatchExtraBinDesc(binInfo, extraBinDesc)) {
             regInfo->binTbl.buckets[hashKey].isVist = false;
             OP_LOGI("Found %s binInfo, hashKey is %zu.", regInfo->key.opType.c_str(), hashKey);
             return binInfo;
@@ -1063,7 +1082,7 @@ aclnnStatus NnopbaseUpdateStaticJsonInfo(nlohmann::json &binInfo, NnopbaseJsonIn
     jsonInfo.isStaticShape = true;
     try {
         auto binDesc = binInfo["binDesc"];
-        jsonInfo.blockDim = binDesc["blockDim"].get<uint32_t>();
+        jsonInfo.numBlocks = binDesc["blockDim"].get<uint32_t>();
         jsonInfo.kernelName = binDesc["kernelName"].get<std::string>();
         jsonInfo.workspaceSizeNum = binDesc["workspace"].size();
         if (binDesc["workspace"].size() <= NNOPBASE_NORM_MAX_WORKSPACE_NUMS) {
