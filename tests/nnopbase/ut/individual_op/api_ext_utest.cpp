@@ -242,13 +242,13 @@ TEST_F(NnopbaseExtUnitTest, TestDynamicLaunchUtForAscend310PMixAivBlockDim)
     ((NnopbaseExecutor *)executor)->args->binInfo->coreType = kMixAiv;
  
     //blockDim > aivBlockDim + aicBlockDim
-    auto oriBlockDim = ((NnopbaseExecutor *)executor)->args->tilingInfo.blockDim;
-    ((NnopbaseExecutor *)executor)->args->tilingInfo.blockDim = 18;
+    auto oriBlockDim = ((NnopbaseExecutor *)executor)->args->tilingInfo.numBlocks;
+    ((NnopbaseExecutor *)executor)->args->tilingInfo.numBlocks = 18;
     ASSERT_EQ(NnopbaseRunWithWorkspace(executor, stream, workspace, workspaceLen), OK);
     
     MOCKER_CPP(&nnopbase::IndvSoc::GetCurSocVersion).stubs().will(returnValue(oriSocVersion));
     ((NnopbaseExecutor *)executor)->args->binInfo->coreType = oriCoreType;
-    ((NnopbaseExecutor *)executor)->args->tilingInfo.blockDim = oriBlockDim;
+    ((NnopbaseExecutor *)executor)->args->tilingInfo.numBlocks = oriBlockDim;
     if (workspaceLen > 0U) {
         free(workspace);
     }
@@ -294,13 +294,13 @@ TEST_F(NnopbaseExtUnitTest, TestDynamicLaunchUtForAscend310PMixAivBlockDim2)
     ((NnopbaseExecutor *)executor)->args->binInfo->coreType = kMixAiv;
  
     //blockDim > aivBlockDim + aicBlockDim
-    auto oriBlockDim = ((NnopbaseExecutor *)executor)->args->tilingInfo.blockDim;
-    ((NnopbaseExecutor *)executor)->args->tilingInfo.blockDim = 12;
+    auto oriBlockDim = ((NnopbaseExecutor *)executor)->args->tilingInfo.numBlocks;
+    ((NnopbaseExecutor *)executor)->args->tilingInfo.numBlocks = 12;
     ASSERT_EQ(NnopbaseRunWithWorkspace(executor, stream, workspace, workspaceLen), OK);
     
     MOCKER_CPP(&nnopbase::IndvSoc::GetCurSocVersion).stubs().will(returnValue(oriSocVersion));
     ((NnopbaseExecutor *)executor)->args->binInfo->coreType = oriCoreType;
-    ((NnopbaseExecutor *)executor)->args->tilingInfo.blockDim = oriBlockDim;
+    ((NnopbaseExecutor *)executor)->args->tilingInfo.numBlocks = oriBlockDim;
     if (workspaceLen > 0U) {
         free(workspace);
     }
@@ -437,15 +437,15 @@ TEST_F(NnopbaseExtUnitTest, TestStaticLaunchUtForAscend310PBlockDim)
         workspace = (void *) malloc(workspaceLen);
     }
     auto oriSocVersion = nnopbase::IndvSoc::GetInstance().GetCurSocVersion();
-    auto oriBlockDim = ((NnopbaseExecutor *)executor)->args->tilingInfo.blockDim;
+    auto oriBlockDim = ((NnopbaseExecutor *)executor)->args->tilingInfo.numBlocks;
     auto oriCoreType = ((NnopbaseExecutor *)executor)->args->binInfo->coreType;
     ((NnopbaseExecutor *)executor)->args->binInfo->coreType = kMixAiv;
     // blockDim < aicBlockDim
-    ((NnopbaseExecutor *)executor)->args->tilingInfo.blockDim = 7;
+    ((NnopbaseExecutor *)executor)->args->tilingInfo.numBlocks = 7;
     MOCKER_CPP(&nnopbase::IndvSoc::GetCurSocVersion).stubs().will(returnValue(std::string(nnopbase::OPS_SUBPATH_ASCEND310P)));
     ASSERT_EQ(NnopbaseRunWithWorkspace(executor, stream, workspace, workspaceLen), OK);
  
-    ((NnopbaseExecutor *)executor)->args->tilingInfo.blockDim = oriBlockDim;
+    ((NnopbaseExecutor *)executor)->args->tilingInfo.numBlocks = oriBlockDim;
     MOCKER_CPP(&nnopbase::IndvSoc::GetCurSocVersion).stubs().will(returnValue(oriSocVersion));
     ((NnopbaseExecutor *)executor)->args->binInfo->coreType = oriCoreType;
     if (workspaceLen > 0U) {
@@ -668,15 +668,15 @@ void RunCommonOpForProfiling(std::string opName, CoreType coreType, std::string 
     }
 
     ((NnopbaseExecutor *)executor)->args->tilingInfo.tilingKey = tilingKey; // tilingKey
-    uint32_t blockDim = ((NnopbaseExecutor *)executor)->args->binInfo->blockDim;
+    uint32_t numBlocks = ((NnopbaseExecutor *)executor)->args->binInfo->numBlocks;
     uint32_t taskType = NnopbaseExecutorGetTaskType(((NnopbaseExecutor *)executor)->args->binInfo->coreType,
         ((NnopbaseExecutor *)executor)->args->binInfo->taskRation);
     uint64_t timeStamp = MsprofSysCycleTime();
     if (flag) {
-        NnopbaseReportContextIdInfoByRation((NnopbaseExecutor *)executor, timeStamp, blockDim, taskType);
+        NnopbaseReportContextIdInfoByRation((NnopbaseExecutor *)executor, timeStamp, numBlocks, taskType);
     } else {
-        NnopbaseReportContextIdInfoByRation((NnopbaseExecutor *)executor, timeStamp, blockDim, taskType);
-        ASSERT_EQ(blockDim, goldenData);
+        NnopbaseReportContextIdInfoByRation((NnopbaseExecutor *)executor, timeStamp, numBlocks, taskType);
+        ASSERT_EQ(numBlocks, goldenData);
     }
     
 
