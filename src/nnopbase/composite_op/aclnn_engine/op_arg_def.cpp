@@ -86,7 +86,9 @@ OpArgValue::OpArgValue(const char *value)
 
 void OpArgContext::AppendOpWorkspaceArg(aclTensorList *tensorList)
 {
+    std::cout << "enter OpArgContext::AppendOpWorkspaceArg(aclTensorList *tensorList)" << std::endl;
     if (ContainsOpArgType(OP_WORKSPACE_ARG)) {
+        std::cout << "ContainsOpArgType(OP_WORKSPACE_ARG)" << std::endl;
         return;
     }
 
@@ -95,6 +97,7 @@ void OpArgContext::AppendOpWorkspaceArg(aclTensorList *tensorList)
     arg->value = OpArgValue(tensorList);
     argLists[OP_WORKSPACE_ARG].args = arg;
     argLists[OP_WORKSPACE_ARG].count = 1;
+    std::cout << "end OpArgContext::AppendOpWorkspaceArg(aclTensorList *tensorList)" << std::endl;
 }
 
 void *Allocated(size_t size)

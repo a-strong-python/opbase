@@ -1,0 +1,241 @@
+-- The C compiler identification is GNU 13.3.0
+-- The CXX compiler identification is GNU 13.3.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /mnt/workspace/opbase/cpp/build
+[ 50%] Building CXX object CMakeFiles/opapi_test.dir/main.cpp.o
+[100%] Linking CXX executable bin/opapi_test
+[100%] Built target opapi_test
+after Init stream is: 0xaaaadd97a600
+self aclTensor is: 0xffff7830f028
+self tensor_ is: 0xffff762de028
+self storage_ is: 0xffff7a831028
+self data is: 0x12c0c0013000
+self storageAddr_ is: 0x12c0c0013000
+self tensor_->GetTensorData().GetAddr() is: 0x12c0c0013000
+self isworkSpace: 0
+self =========================
+other aclTensor is: 0xffff78312d90
+other tensor_ is: 0xffff762e1070
+other storage_ is: 0xffff7a831550
+other data is: 0x12c0c0014000
+other storageAddr_ is: 0x12c0c0014000
+other tensor_->GetTensorData().GetAddr() is: 0x12c0c0014000
+other isworkSpace: 0
+other =========================
+alpha aclScalar is: 0xffff7a8314f8
+alpha data is: 0xffff7a831508
+out aclTensor is: 0xffff78312978
+out tensor_ is: 0xffff762e0058
+out storage_ is: 0xffff7a8314a0
+out data is: 0x12c0c0015000
+out storageAddr_ is: 0x12c0c0015000
+out tensor_->GetTensorData().GetAddr() is: 0x12c0c0015000
+out isworkSpace: 0
+out =========================
+
+test aclnnInplaceAdd
+==========start aclnnAddGetWorkspaceSize ===================
+OpExecutorImpl::OpExecutorImpl(), opExecCache_ is: 0xaaaadd94c530
+uniqueExecutor.get() is: 0xffff762df040
+isSupportNonContiguous is: 0
+selfWithStride aclTensor is: 0xffff78311d30
+selfWithStride tensor_ is: 0xffff762e2088
+selfWithStride storage_ is: 0xffff7a831028
+selfWithStride data is: 0x12c0c0013000
+selfWithStride storageAddr_ is: 0x12c0c0013000
+selfWithStride tensor_->GetTensorData().GetAddr() is: 0x12c0c0013000
+selfWithStride isworkSpace: 0
+selfWithStride =========================
+otherWithStride aclTensor is: 0xffff78311918
+otherWithStride tensor_ is: 0xffff762e50d0
+otherWithStride storage_ is: 0xffff7a831550
+otherWithStride data is: 0x12c0c0014000
+otherWithStride storageAddr_ is: 0x12c0c0014000
+otherWithStride tensor_->GetTensorData().GetAddr() is: 0x12c0c0014000
+otherWithStride isworkSpace: 0
+otherWithStride =========================
+222222222222222222222222222222222222222
+6666666666666666666666666666666666666666666666666666
+axpyOut aclTensor is: 0xffff78311500
+axpyOut tensor_ is: 0xffff762e40b8
+axpyOut storage_ is: 0xffff7a831448
+axpyOut data is: 0
+axpyOut storageAddr_ is: 0
+axpyOut tensor_->GetTensorData().GetAddr() is: 0
+axpyOut isworkSpace: 1
+axpyOut =========================
+CreatAiCoreKernelLauncher(l0Name(Axpy), opType(4), executor(0xffff762df040), op::OpArgContext *args(0xffff783110e8)).
+!=args->ContainsOpArgType(op::OP_WORKSPACE_ARG)
+Begin GetWorkspace, opType: 4
+start KernelMgr::AclOpKernelInit(opType(4)).
+end KernelMgr::AclOpKernelInit(opType(4)).
+aclnnStatus ret = AclOpKernelInit(opType);
+OpKernel *kernel = GetKernel(opType);
+enter ret = kernel->GetWorkspace(size, num, inputs, outputs, attrs);
+enter auto bin = SelectBin(inputs, outputs, attrs);
+end auto bin = SelectBin(inputs, outputs, attrs);
+enter auto ret = bin->JsonLoad();
+enter OpKernelBin::JsonLoadImpl(nlohmann::json &jsonObj)
+json data: 
+end OpKernelBin::JsonLoadImpl(nlohmann::json &jsonObj)
+end auto ret = bin->JsonLoad();
+enter ret = bin->GetWorkspace(size, num, inputs, outputs, attrs);
+if (!hasWorkspace_) , num=0, return ACLNN_SUCCESS;
+end ret = bin->GetWorkspace(size, num, inputs, outputs, attrs);
+after ret = kernel->GetWorkspace(size, num, inputs, outputs, attrs);
+after gKernelMgr.GetWorkspace(), workspaceSize is: 0, workspaceNum is: 0.
+aclTensorList *workspace is: 0
+enter OpArgContext::AppendOpWorkspaceArg(aclTensorList *tensorList)
+end OpArgContext::AppendOpWorkspaceArg(aclTensorList *tensorList)
+after new op::AiCoreKernelLauncher{opType, op::AI_CORE, profilingInfoId, executor, args} launcher is: 0xffff7a3d0028
+aclOpExecutor::AddToKernelLauncherList(op::KernelLauncher *obj) is: 0xffff7a3d0028
+enter op::internal::BuildGraph(executor->GetGraph()...)
+before BuildGraph executor->GetGraph is: 0xffff78312148
+enter BuildGraph(void *graph, uint32_t opType, OpArgList &inputs, OpArgList &outputs, OpArgList &workspace, OpArgList &outputshape).
+inputs: 
+0xffff7830f028
+0xffff78312d90
+outputs: 
+0xffff78311500
+workspaceList(workspace): 
+workspaceList(outputshape): 
+enter BuildKernelNodeImpl(uint32_t opType, FVector<aclTensor *> &aclInputs, FVector<aclTensor *> &aclOutputs, FVector<aclTensor *> &aclWorkspace)
+input kernelTensor: 
+KernelTensor(0xffff783108b8), aclTensor(0xffff7830f028),  extendTensor(0).
+KernelTensor(0xffff783104a0), aclTensor(0xffff78312d90),  extendTensor(0).
+output kernelTensor: 
+KernelTensor(0xffff78310088), aclTensor(0xffff78311500), origin extendTensor(0). last extendTensor(0xffff7a8313f0).
+end BuildKernelNodeImpl(uint32_t opType, FVector<aclTensor *> &aclInputs, FVector<aclTensor *> &aclOutputs, FVector<aclTensor *> &aclWorkspace)
+after BuildKernelNodeImpl(opType, inputsList, outputsList, workspaceList); kernelNode is: 0xffff78310cd0
+current garph is: 0xffff78312148
+graph: 0xffff78312148, kernel node: 0xffff78310cd0
+end BuildGraph(void *graph, uint32_t opType, OpArgList &inputs, OpArgList &outputs, OpArgList &workspace, OpArgList &outputshape).
+end op::internal::BuildGraph(executor->GetGraph()...)
+before ViewCopy: castOut
+castOut before ViewCopy aclTensor is: 0xffff78311500
+castOut before ViewCopy tensor_ is: 0xffff762e40b8
+castOut before ViewCopy storage_ is: 0xffff7a831448
+castOut before ViewCopy data is: 0
+castOut before ViewCopy storageAddr_ is: 0
+castOut before ViewCopy tensor_->GetTensorData().GetAddr() is: 0
+castOut before ViewCopy isworkSpace: 1
+castOut before ViewCopy =========================
+start ViewCopy(const aclTensor* x, const aclTensor* y, aclOpExecutor* executor)
+before viewCopy x: 
+x aclTensor is: 0xffff78311500
+x tensor_ is: 0xffff762e40b8
+x storage_ is: 0xffff7a831448
+x data is: 0
+x storageAddr_ is: 0
+x tensor_->GetTensorData().GetAddr() is: 0
+x isworkSpace: 1
+x =========================
+before viewCopy y: 
+y aclTensor is: 0xffff7830f028
+y tensor_ is: 0xffff762de028
+y storage_ is: 0xffff7a831028
+y data is: 0x12c0c0013000
+y storageAddr_ is: 0x12c0c0013000
+y tensor_->GetTensorData().GetAddr() is: 0x12c0c0013000
+y isworkSpace: 0
+y =========================
+777777777777777777777777777777777777777
+888888888888888888888888888888888888888
+9999999999999999999999999999999999999999
+after ViewCopy: castOut
+castOut after ViewCopy aclTensor is: 0xffff78311500
+castOut after ViewCopy tensor_ is: 0xffff762e40b8
+castOut after ViewCopy storage_ is: 0xffff7a831448
+castOut after ViewCopy data is: 0x12c0c0013000
+castOut after ViewCopy storageAddr_ is: 0x12c0c0013000
+castOut after ViewCopy tensor_->GetTensorData().GetAddr() is: 0x12c0c0013000
+castOut after ViewCopy isworkSpace: 0
+castOut after ViewCopy =========================
+workspaceSize is: 0
+==========end aclnnAddGetWorkspaceSize ===================
+enter InitL2Phase2Context
+executor(0xffff762df040)->GetMagicNumber() == K_EXECUTOR_MAGIC_NUMBER(0x1F2E3D4C5B6A)
+end InitL2Phase2Context
+start CommonOpExecutorRun(workspace(0), workspaceSize(0), executor(0xffff762df040), stream(0xaaaadd97a600))
+after GetOpExecCacheFromExecutor, cache is: 0
+after executor->RepeatRunWithCache(workspace, stream)
+enter OpExecutorImpl::UpdateStorageAddr
+end OpExecutorImpl::UpdateStorageAddr, because repeatMode_ != RepeatMode::Repeat.
+after executor->GetOpExecCache(), cachePtr is: 0xaaaadd94c530
+enter aclOpExecutor::UpdateTensorAddr(workspaceAddr(0), size(0))
+for tensor: allocatedTensorList_:
+tensor aclTensor is: 0xffff78311d30
+tensor tensor_ is: 0xffff762e2088
+tensor storage_ is: 0xffff7a831028
+tensor data is: 0x12c0c0013000
+tensor storageAddr_ is: 0x12c0c0013000
+tensor tensor_->GetTensorData().GetAddr() is: 0x12c0c0013000
+tensor isworkSpace: 0
+tensor =========================
+tensor aclTensor is: 0xffff78311d30
+tensor tensor_ is: 0xffff762e2088
+tensor storage_ is: 0xffff7a831028
+tensor data is: 0x12c0c0013000
+tensor storageAddr_ is: 0x12c0c0013000
+tensor tensor_->GetTensorData().GetAddr() is: 0x12c0c0013000
+tensor isworkSpace: 0
+tensor =========================
+tensor aclTensor is: 0xffff78311918
+tensor tensor_ is: 0xffff762e50d0
+tensor storage_ is: 0xffff7a831550
+tensor data is: 0x12c0c0014000
+tensor storageAddr_ is: 0x12c0c0014000
+tensor tensor_->GetTensorData().GetAddr() is: 0x12c0c0014000
+tensor isworkSpace: 0
+tensor =========================
+tensor aclTensor is: 0xffff78311918
+tensor tensor_ is: 0xffff762e50d0
+tensor storage_ is: 0xffff7a831550
+tensor data is: 0x12c0c0014000
+tensor storageAddr_ is: 0x12c0c0014000
+tensor tensor_->GetTensorData().GetAddr() is: 0x12c0c0014000
+tensor isworkSpace: 0
+tensor =========================
+tensor aclTensor is: 0xffff78311500
+tensor tensor_ is: 0xffff762e40b8
+tensor storage_ is: 0xffff7a831448
+tensor data is: 0x12c0c0013000
+tensor storageAddr_ is: 0x12c0c0013000
+tensor tensor_->GetTensorData().GetAddr() is: 0x12c0c0013000
+tensor isworkSpace: 0
+tensor =========================
+tensor aclTensor is: 0xffff78311500
+tensor tensor_ is: 0xffff762e40b8
+tensor storage_ is: 0xffff7a831448
+tensor data is: 0x12c0c0013000
+tensor storageAddr_ is: 0x12c0c0013000
+tensor tensor_->GetTensorData().GetAddr() is: 0x12c0c0013000
+tensor isworkSpace: 0
+tensor =========================
+end aclOpExecutor::UpdateTensorAddr(workspaceAddr(0), size(0))
+start aclOpExecutor::Run().
+for (size_t i = 0; i < nodeCount(1); i++): 
+sortedNodes[0] is: 0xffff78310cd0, node->GetOriginalId() is: (0), launcher is: 0xffff7a3d0028.
+start KernelMgr::Run.
+start KernelMgr::AclOpKernelInit(opType(4)).
+end KernelMgr::AclOpKernelInit(opType(4)).
+start OpKernel::Run(stream(0xaaaadd97a600), OpArgContext *args(0xffff783110e8)).
+start OpKernelBin::Launch(stream(0xaaaadd97a600), OpArgContext *args(0xffff783110e8)).
+start OpKernelBin::DoLaunchWithDfx(const TilingCtxOutput *res(0xffff7c76aca0), stream(0xaaaadd97a600), OpArgContext *args(0xffff783110e8)).
+start OpKernelBin::DoLaunch(const TilingCtxOutput *res(0xffff7c76aca0), stream(0xaaaadd97a600), OpArgContext *args(0xffff783110e8)).
+end OpKernelBin::DoLaunch(const TilingCtxOutput *res(0xffff7c76aca0), stream(0xaaaadd97a600), OpArgContext *args(0xffff783110e8)).
+end OpKernelBin::DoLaunchWithDfx(const TilingCtxOutput *res(0xffff7c76aca0), stream(0xaaaadd97a600), OpArgContext *args(0xffff783110e8)).
+end KernelMgr::Run.
+end aclOpExecutor::Run().
+end CommonOpExecutorRun(workspace(0), workspaceSize(0), executor(0xffff762df040), stream(0xaaaadd97a600))

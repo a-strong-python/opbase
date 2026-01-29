@@ -47,6 +47,8 @@ aclnnStatus GetWorkspace(uint32_t optype,
         return ACLNN_ERR_INNER;
     }
 
+    std::cout << "after gKernelMgr.GetWorkspace(), workspaceSize is: " << workspaceSize << ", workspaceNum is: " << workspaceNum << "." << std::endl; 
+
     if (workspaceSize != nullptr && workspaceNum > 0) {
         ret = UpdateWorkspace(executor, workspaceSize, workspaceNum, workspace);
     }

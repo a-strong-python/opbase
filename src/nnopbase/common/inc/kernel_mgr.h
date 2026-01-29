@@ -43,6 +43,7 @@ public:
     aclnnStatus Run(uint32_t opType, aclrtStream stream,
                     OpArgContext *opArgCtx)
     {
+        std::cout << "start KernelMgr::Run." << std::endl;
         aclnnStatus rc = AclOpKernelInit(opType);
         if (rc != ACLNN_SUCCESS) {
             OP_LOGE(
@@ -65,7 +66,7 @@ public:
                 rc, "Kernel Run failed. opType: %u, %s", opType, op::OpTypeDict::ToString(opType).GetString());
             return rc;
         }
-
+        std::cout << "end KernelMgr::Run." << std::endl;
         return ACLNN_SUCCESS;
     }
 
@@ -82,6 +83,7 @@ public:
                              OpArgList &attrs)
     {
         OP_LOGI("Begin GetWorkspace, opType: %u", opType);
+        std::cout << "Begin GetWorkspace, opType: " << opType << std::endl;
         aclnnStatus ret = AclOpKernelInit(opType);
         if (ret != ACLNN_SUCCESS) {
             OP_LOGE(
@@ -91,13 +93,19 @@ public:
                 "Please confirm whether the current chip or version already supports the faulty operator.");
             return ret;
         }
+        std::cout << "aclnnStatus ret = AclOpKernelInit(opType);" << std::endl;
 
         OpKernel *kernel = GetKernel(opType);
+
+        std::cout << "OpKernel *kernel = GetKernel(opType);" << std::endl;
         if (kernel == nullptr) {
             OP_LOGE(ret, "Kernel Not Found. opType: %u", opType);
             return ACLNN_ERR_INNER;
         }
+
+        std::cout << "enter ret = kernel->GetWorkspace(size, num, inputs, outputs, attrs);" << std::endl;
         ret = kernel->GetWorkspace(size, num, inputs, outputs, attrs);
+        std::cout << "after ret = kernel->GetWorkspace(size, num, inputs, outputs, attrs);" << std::endl;
         if (ret != ACLNN_SUCCESS) {
             OP_LOGE(ret, "Kernel GetWorkspace failed. opType: %u", opType);
             return ret;

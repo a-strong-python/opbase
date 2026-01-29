@@ -448,6 +448,7 @@ aclnnStatus KernelMgr::ParseStaticKernels(uint32_t opType)
 
 aclnnStatus KernelMgr::AclOpKernelInit(uint32_t opType)
 {
+    std::cout << "start KernelMgr::AclOpKernelInit(opType(" << opType << "))." << std::endl;
     // init_ change name to initDynKernelFlags_. 2025.7.8
     if (opType >= MAX_OP_TYPE_COUNT) {
         OP_LOGD("Op type %u %s is larger than %zu has been initialized.",
@@ -481,6 +482,7 @@ aclnnStatus KernelMgr::AclOpKernelInit(uint32_t opType)
     initStaticKernelFlags_[opType].CallOnce([&]() { rc = internal::gKernelMgr.ParseStaticKernels(opType); });
     CHECK_COND(rc == ACLNN_SUCCESS, rc, "Failed to ParseStaticKernels.");
 
+    std::cout << "end KernelMgr::AclOpKernelInit(opType(" << opType << "))." << std::endl;
     return rc;
 }
 
@@ -526,7 +528,11 @@ aclnnStatus OpKernelBin::GetBinJson(nlohmann::json &jsonObj)
 
 aclnnStatus OpKernelBin::JsonLoadImpl(nlohmann::json &jsonObj)
 {
+    std::cout << "enter OpKernelBin::JsonLoadImpl(nlohmann::json &jsonObj)" << std::endl;
+
+    std::cout << "json data: " << std::endl;
     auto ret = GetBinJson(jsonObj);
+    // std::cout << jsonObj.dump(4) << std::endl;
     CHECK_COND(ret == ACLNN_SUCCESS, ACLNN_ERR_INNER, "failed to get op kenrel bin json [%s]", jsonPath_.c_str());
 
     if (jsonObj.contains("intercoreSync") && jsonObj["intercoreSync"] == 1) {
@@ -585,6 +591,8 @@ aclnnStatus OpKernelBin::JsonLoadImpl(nlohmann::json &jsonObj)
     SetMemSetFlagFromJson();
 
     ParseKernelDfxConfig(jsonObj);
+
+    std::cout << "end OpKernelBin::JsonLoadImpl(nlohmann::json &jsonObj)" << std::endl;
     return ACLNN_SUCCESS;
 }
 

@@ -115,6 +115,7 @@ OpExecutorImpl::OpExecutorImpl()
     graph_ = CreateGraphImpl();
     if (!GetThreadLocalContext().cacheHasFull_) {
         opExecCache_ = new OpExecCache();
+        std::cout << "OpExecutorImpl::OpExecutorImpl(), opExecCache_ is: " << opExecCache_ << std::endl;
     }
 }
 
@@ -199,9 +200,12 @@ bool OpExecutorImpl::IsRepeatable() const
 
 void OpExecutorImpl::UpdateStorageAddr()
 {
+    std::cout << "enter OpExecutorImpl::UpdateStorageAddr" << std::endl;
     if (repeatMode_ != RepeatMode::Repeat) {
+        std::cout << "end OpExecutorImpl::UpdateStorageAddr, because repeatMode_ != RepeatMode::Repeat." << std::endl;
         return;
     }
+    std::cout << "tensorRelation_.size() is: " << tensorRelation_.size() << std::endl;
     OP_CHECK((tensorRelation_.size() % 2 == 0), 
             OP_LOGE(ACLNN_ERR_INNER, "the size of tensorRelation must be even"), 
             return);
@@ -211,6 +215,7 @@ void OpExecutorImpl::UpdateStorageAddr()
         const_cast<aclTensor *>(middle)->SetStorageAddr(output->GetStorageAddr());
     }
     OP_LOGI("Repeat run executor, device ptr after update: %s", ReportAddrForRepeat().c_str());
+    std::cout << "end OpExecutorImpl::UpdateStorageAddr" << std::endl;
 }
 
 aclnnStatus OpExecutorImpl::RepeatRunWithCache(void *workspaceAddr, const aclrtStream stream)
@@ -431,10 +436,24 @@ aclOpExecutor::~aclOpExecutor()
     delete impl_;
 }
 
+static void PrintAclTensor(const aclTensor *tensor, const char *str){
+  std::cout << str << " aclTensor is: " << tensor << std::endl;
+  std::cout << str << " tensor_ is: " << tensor->GetTensor() << std::endl;
+  std::cout << str << " storage_ is: " << tensor->GetStorage() << std::endl;
+  std::cout << str << " data is: " << tensor->GetData() << std::endl;
+  std::cout << str << " storageAddr_ is: " << tensor->GetStorageAddr() << std::endl;
+  std::cout << str << " tensor_->GetTensorData().GetAddr() is: " << tensor->GetTensor()->GetTensorData().GetAddr() << std::endl;
+  std::cout << str << " isworkSpace: " << tensor->IsFromWorkspace() << std::endl;
+  std::cout << str << " =========================" << std::endl;
+}
+
 void aclOpExecutor::UpdateTensorAddr(void *workspaceAddr, const size_t size)
 {
+    std::cout << "enter aclOpExecutor::UpdateTensorAddr(workspaceAddr(" << workspaceAddr << "), size(" << size << "))" << std::endl;
     impl_->SetWorkspaceAddr(workspaceAddr);
+    std::cout << "for tensor: allocatedTensorList_:" << std::endl;
     for (auto tensor : allocatedTensorList_) {
+        PrintAclTensor(tensor, "tensor");
         if (tensor->IsFromWorkspace()) {
             tensor->SetStorageAddr(workspaceAddr);
             tensor->GetTensor()->MutableTensorData().SetAddr(
@@ -442,11 +461,13 @@ void aclOpExecutor::UpdateTensorAddr(void *workspaceAddr, const size_t size)
             tensor->GetTensor()->MutableTensorData().SetSize(
                 op::CalcShapeBytes(tensor->GetStorageShape().GetShapeSize(), tensor->GetDataType()));
         }
+        PrintAclTensor(tensor, "tensor");
     }
     impl_->SetWorkspaceSize(size);
     if (impl_->GetOpExecCache() != nullptr) {
         impl_->OpExecCacheSetCacheBuf(GetCacheBuf());
     }
+    std::cout << "end aclOpExecutor::UpdateTensorAddr(workspaceAddr(" << workspaceAddr << "), size(" << size << "))" << std::endl;
 }
 
 aclTensor *aclOpExecutor::AllocTensor(const op::Shape &shape, op::DataType dataType, op::Format format)
@@ -803,13 +824,16 @@ const aclTensor *aclOpExecutor::ConvertToTensor(const aclScalar *value, op::Data
 
 aclnnStatus aclOpExecutor::Run()
 {
+    std::cout << "start aclOpExecutor::Run()." << std::endl;
     aclnnStatus status = ACLNN_SUCCESS;
     auto graph = (op::mem::KernelGraph *)(impl_->GetGraph());
     CHECK_RET(graph != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     auto &sortedNodes = graph->GetSortedNodes();
     auto nodeCount = kernelLaunchObjList_.size();
+    std::cout << "for (size_t i = 0; i < nodeCount(" << nodeCount << "); i++): " << std::endl;
     for (size_t i = 0; i < nodeCount; i++) {
         auto node = sortedNodes[i];
+        std::cout << "sortedNodes[" << i << "] is: " << node <<", node->GetOriginalId() is: (" << node->GetOriginalId() <<"), launcher is: "<< kernelLaunchObjList_[node->GetOriginalId()] << "." << std::endl;
         OP_CHECK_NOTNULL(node);
         OP_CHECK(node->GetOriginalId() < static_cast<int64_t>(nodeCount),
             OP_LOGE(ACLNN_ERR_INNER,
@@ -832,6 +856,7 @@ aclnnStatus aclOpExecutor::Run()
             break;
         }
     }
+    std::cout << "end aclOpExecutor::Run()." << std::endl;
 
     return status;
 }
@@ -1275,6 +1300,7 @@ void *aclOpExecutor::GetGraph()
 
 void aclOpExecutor::AddToKernelLauncherList(op::KernelLauncher *obj)
 {
+    std::cout << "aclOpExecutor::AddToKernelLauncherList(op::KernelLauncher *obj) is: " << obj << std::endl;
     kernelLaunchObjList_.emplace_back(obj);
 }
 
@@ -1397,6 +1423,7 @@ static void DeleteExecutorForError(aclOpExecutor *executor)
 
 aclnnStatus CommonOpExecutorRun(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor, aclrtStream stream)
 {
+    std::cout << "start CommonOpExecutorRun(workspace(" << workspace << "), workspaceSize(" << workspaceSize << "), executor(" << executor << "), stream(" << stream << "))" << std::endl;
     static thread_local OpCacheGuard cacheGuard;
     if (executor == nullptr) {
         OP_LOGE(ACLNN_ERR_PARAM_NULLPTR, "executor is nullptr.");
@@ -1410,16 +1437,20 @@ aclnnStatus CommonOpExecutorRun(void *workspace, uint64_t workspaceSize, aclOpEx
     OP_LOGI("Workspace addr: %p, size: %lu", workspace, workspaceSize);
     GetCacheOpInfoSwitch(stream);
     OpExecCacheWrap *cache = GetOpExecCacheFromExecutor(executor);
+    std::cout << "after GetOpExecCacheFromExecutor, cache is: " << cache << std::endl;
     if (cache != nullptr) {
         auto res = cache->Run(workspace, stream);
         delete cache;
         return res;
     }
+
     if (executor->RepeatRunWithCache(workspace, stream) == ACLNN_SUCCESS) {
         return ACLNN_SUCCESS;
     }
+    std::cout << "after executor->RepeatRunWithCache(workspace, stream)" << std::endl;
     executor->UpdateStorageAddr();
     OpExecCache *cachePtr = executor->GetOpExecCache();
+    std::cout << "after executor->GetOpExecCache(), cachePtr is: " << cachePtr << std::endl;
     GetOpCacheContext().SetOpCache(cachePtr);
     executor->SetStream(stream);
     executor->UpdateTensorAddr(workspace, workspaceSize);
@@ -1433,6 +1464,8 @@ aclnnStatus CommonOpExecutorRun(void *workspace, uint64_t workspaceSize, aclOpEx
     } else {
         delete executor;
     }
+
+    std::cout << "end CommonOpExecutorRun(workspace(" << workspace << "), workspaceSize(" << workspaceSize << "), executor(" << executor << "), stream(" << stream << "))" << std::endl;
     return res;
 }
 
@@ -1462,6 +1495,7 @@ void InitL2Phase1Context(const char *l2Name, [[maybe_unused]] aclOpExecutor **ex
 
 void InitL2Phase2Context([[maybe_unused]] const char *l2Name, aclOpExecutor *executor)
 {
+    std::cout << "enter InitL2Phase2Context" << std::endl;
     OP_CHECK(executor != nullptr, OP_LOGE(ACLNN_ERR_PARAM_NULLPTR, "executor is nullptr."), return);
     auto cacheWrap = GetOpExecCacheFromExecutor(executor);
     auto &opTlsCtx = op::internal::GetThreadLocalContext();
@@ -1469,11 +1503,13 @@ void InitL2Phase2Context([[maybe_unused]] const char *l2Name, aclOpExecutor *exe
         opTlsCtx.logInfo_ = cacheWrap->opLogInfo_;
     } else {
         if (executor->GetMagicNumber() == K_EXECUTOR_MAGIC_NUMBER) {
+            std::cout << "executor(" << executor << ")->GetMagicNumber() == K_EXECUTOR_MAGIC_NUMBER(0x1F2E3D4C5B6A)" << std::endl;
             opTlsCtx.logInfo_ = executor->GetLogInfo();
             opTlsCtx.opConfigInfo_ = executor->GetOpConfigInfo();
         }
     }
     opTlsCtx.logInfo_.l0Name = nullptr;
+    std::cout << "end InitL2Phase2Context" << std::endl;
 }
 
 void InitL0Context(const char *profilingName, aclOpExecutor *executor)
@@ -1495,6 +1531,8 @@ aclnnStatus InferShape(uint32_t optype, op::OpArgList &inputs, op::OpArgList &ou
 aclnnStatus CreatAiCoreKernelLauncher([[maybe_unused]] const char *l0Name, uint32_t opType,
     aclOpExecutor *executor, op::OpArgContext *args)
 {
+    std::cout << "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!" << std::endl;
+    std::cout << "CreatAiCoreKernelLauncher(l0Name(" << l0Name << "), opType(" << opType << "), executor(" << executor << "), op::OpArgContext *args(" << args << "))." << std::endl;
     CHECK_RET(args != nullptr && executor != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     op::internal::ProfilingInfoId profilingInfoId;
     op::internal::SetOpImplModeCtx(*args->GetOpArg(op::OP_OPTION_ARG));
@@ -1505,6 +1543,7 @@ aclnnStatus CreatAiCoreKernelLauncher([[maybe_unused]] const char *l0Name, uint3
     op::internal::GetLauncherCtx().SetOpKernelBin(nullptr);
     aclnnStatus addToLaunchRet = ACLNN_SUCCESS;
     if (args->ContainsOpArgType(op::OP_WORKSPACE_ARG)) {
+        std::cout << "==args->ContainsOpArgType(op::OP_WORKSPACE_ARG)" << std::endl;
         auto *launcher = new op::AiCoreKernelLauncher{opType, op::AI_CORE, profilingInfoId, executor, args};
         executor->AddToKernelLauncherList(launcher);
         op::internal::BuildGraph(executor->GetGraph(),
@@ -1513,6 +1552,7 @@ aclnnStatus CreatAiCoreKernelLauncher([[maybe_unused]] const char *l0Name, uint3
             *args->GetOpArg(op::OP_OUTPUT_ARG),
             *args->GetOpArg(op::OP_WORKSPACE_ARG));
     } else {
+        std::cout << "!=args->ContainsOpArgType(op::OP_WORKSPACE_ARG)" << std::endl;
         aclTensorList *workspace = nullptr;
         op::internal::GetLauncherCtx().ClearTilingCache();
         addToLaunchRet = op::internal::GetWorkspace(opType,
@@ -1521,17 +1561,25 @@ aclnnStatus CreatAiCoreKernelLauncher([[maybe_unused]] const char *l0Name, uint3
             *args->GetOpArg(op::OP_INPUT_ARG),
             *args->GetOpArg(op::OP_OUTPUT_ARG),
             *args->GetOpArg(op::OP_ATTR_ARG));
+
+        std::cout << "aclTensorList *workspace is: " << workspace << std::endl;
         args->AppendOpWorkspaceArg(workspace);
         auto *launcher = new op::AiCoreKernelLauncher{opType, op::AI_CORE, profilingInfoId, executor, args};
+
+        std::cout << "after new op::AiCoreKernelLauncher{opType, op::AI_CORE, profilingInfoId, executor, args} launcher is: " << launcher << std::endl;
         launcher->SaveLaunchCtx(std::move(op::internal::GetLauncherCtx()));
 
         executor->AddToKernelLauncherList(launcher);
+
+        std::cout << "enter op::internal::BuildGraph(executor->GetGraph()...)" << std::endl;
+        std::cout << "before BuildGraph executor->GetGraph is: " << executor->GetGraph() << std::endl;
         op::internal::BuildGraph(executor->GetGraph(),
             opType,
             *args->GetOpArg(op::OP_INPUT_ARG),
             *args->GetOpArg(op::OP_OUTPUT_ARG),
             *args->GetOpArg(op::OP_WORKSPACE_ARG),
             *args->GetOpArg(op::OP_OUTSHAPE_ARG));
+        std::cout << "end op::internal::BuildGraph(executor->GetGraph()...)" << std::endl;
     }
     return addToLaunchRet;
 }

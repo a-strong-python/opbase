@@ -195,6 +195,7 @@ public:
     aclnnStatus DoLaunch(const TilingCtxOutput *res, aclrtStream stream, bool isMemSet, OpArgContext *args,
                          std::vector<int32_t>& tensorOffset)
     {
+        std::cout << "start OpKernelBin::DoLaunch(const TilingCtxOutput *res(" << res << "), stream(" << stream << "), OpArgContext *args(" << args << "))." << std::endl;
         OP_CHECK(res != nullptr, OP_LOGE(ACLNN_ERR_INNER, "DoLaunch failed. TilingCtxOutput can't be nullptr."),
                  return ACLNN_ERR_INNER);
         LaunchArgInfo argInfo(res->tilingData_->data_, res->tilingData_->data_size_, genPlaceholder_, hasDevPtrArg_,
@@ -284,11 +285,13 @@ public:
             OP_LOGE(ACLNN_ERR_INNER, "doLaunch rtsArg construct error");
             return ACLNN_ERR_INNER;
         }
+        std::cout << "end OpKernelBin::DoLaunch(const TilingCtxOutput *res(" << res << "), stream(" << stream << "), OpArgContext *args(" << args << "))." << std::endl;
         return ACLNN_SUCCESS;
     }
 
     aclnnStatus DoLaunchWithDfx(const TilingCtxOutput *res, aclrtStream stream, OpArgContext *args)
     {
+        std::cout << "start OpKernelBin::DoLaunchWithDfx(const TilingCtxOutput *res(" << res << "), stream(" << stream << "), OpArgContext *args(" << args << "))." << std::endl;
         aclnnStatus rc = ACLNN_ERR_INNER;
         if (op::internal::opProfilingSwitch.kernelLaunchFlag) {
             GetThreadLocalContext().profilingInfoId_.summaryItemId_ =
@@ -334,6 +337,7 @@ public:
             uint64_t attrId = GetAttrId(args);
             ReportCacheOpInfo(taskInfo, args, opType_, attrId);
         }
+        std::cout << "end OpKernelBin::DoLaunchWithDfx(const TilingCtxOutput *res(" << res << "), stream(" << stream << "), OpArgContext *args(" << args << "))." << std::endl;
         return rc;
     }
 
@@ -617,6 +621,7 @@ public:
 
     aclnnStatus Launch(aclrtStream stream, OpArgContext *args)
     {
+        std::cout << "start OpKernelBin::Launch(stream(" << stream << "), OpArgContext *args(" << args << "))." << std::endl;
         CHECK_RET_CODE(BinLoad(), "BinLoad failed");
         const TilingCtxOutput *res = nullptr;
         if (binType_ == BinType::DYNAMIC_BIN) {
@@ -801,6 +806,7 @@ public:
                              OpArgList &attrs)
     {
         if (!hasWorkspace_) {
+            std::cout << "if (!hasWorkspace_) , num=0, return ACLNN_SUCCESS;" << std::endl;
             num = 0;
             return ACLNN_SUCCESS;
         }
@@ -1276,6 +1282,7 @@ public:
 
     aclnnStatus Run(aclrtStream stream, OpArgContext *args)
     {
+        std::cout << "start OpKernel::Run(stream(" << stream << "), OpArgContext *args(" << args << "))." << std::endl;
         if (bins_.empty()) {
             OP_LOGE(ACLNN_ERR_INNER, "Op %s does not has any binary.", op::OpTypeDict::ToString(opType_).GetString());
             return ACLNN_ERR_INNER;
@@ -1305,18 +1312,27 @@ public:
                     "Op %s does not has any binary.", op::OpTypeDict::ToString(opType_).GetString());
             return ACLNN_ERR_INNER_OPP_KERNEL_PKG_NOT_FOUND;
         }
-
+        std::cout << "enter auto bin = SelectBin(inputs, outputs, attrs);" << std::endl;
         auto bin = SelectBin(inputs, outputs, attrs);
+        std::cout << "end auto bin = SelectBin(inputs, outputs, attrs);" << std::endl;
         if (bin == nullptr) {
             OP_LOGE(ACLNN_ERR_INNER, "Cannot find binary for op %s.", op::OpTypeDict::ToString(opType_).GetString());
             return ACLNN_ERR_INNER;
         }
         op::internal::GetLauncherCtx().SetOpKernelBin(bin);
+
+        std::cout << "enter auto ret = bin->JsonLoad();" << std::endl;
         auto ret = bin->JsonLoad();
+        std::cout << "end auto ret = bin->JsonLoad();" << std::endl;
         if (ret != ACLNN_SUCCESS) {
             return ret;
         }
-        return bin->GetWorkspace(size, num, inputs, outputs, attrs);
+        
+        std::cout << "enter ret = bin->GetWorkspace(size, num, inputs, outputs, attrs);" << std::endl;
+        ret = bin->GetWorkspace(size, num, inputs, outputs, attrs);
+        std::cout << "end ret = bin->GetWorkspace(size, num, inputs, outputs, attrs);" << std::endl;
+
+        return ret;
     }
 
     template <typename CONTAINER>
