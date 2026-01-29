@@ -50,7 +50,7 @@ typedef struct {
 extern NnopbaseBinCollecter *gBinCollecter;
 aclnnStatus NnopbaseCollecterWork(NnopbaseBinCollecter *const collecter);
 NnopbaseBinInfo* NnopbaseCollecterFindBinInfo(NnopbaseRegInfo *const regInfo, const size_t hashKey,
-    const NnopbaseUChar *const verbose, const uint32_t verbLen);
+    const NnopbaseUChar *const verbose, const uint32_t verbLen, const NnopbaseCoreNum *const coreNum = nullptr);
 void NnopbaseCollecterInsertBinInfo(NnopbaseRegInfo *const regInfo, NnopbaseBinInfo* binInfo);
 aclnnStatus NnopbaseCollecterAddBinInfo(const string &key, NnopbaseRegInfo *const regInfo, const NnopbaseJsonInfo &jsonInfo,
     const NnopbaseUChar *const verbose, const uint32_t len);
@@ -102,7 +102,9 @@ aclnnStatus NnopbaseUpdateStaticJsonInfo(nlohmann::json &binInfo, NnopbaseJsonIn
 
 aclnnStatus NnopbaseUpdateStaticBinJsonInfos(NnopbaseBinCollecter *const collecter, const NnopbaseChar *const opType);
 aclnnStatus NnopbaseRefreshStaticKernelInfos(NnopbaseBinCollecter *const collecter);
-aclnnStatus NnopbaseUpdateStaticJsonRunInfo(NnopbaseJsonInfo &jsonInfo);
+aclnnStatus UpdateStaticJsonExtraInfo(NnopbaseJsonInfo &jsonInfo);
+SetExtraKernelInfoToBin(const NnopbaseJsonInfo &jsonInfo, std::unique_ptr<NnopbaseBinInfo> &binInfo);
+
 static inline aclnnStatus NnopbaseCollecterInit(NnopbaseBinCollecter *collecter)
 {
     for (size_t i = 0U; i < NNOPBASE_NORM_MAX_BIN_BUCKETS; i++) {
