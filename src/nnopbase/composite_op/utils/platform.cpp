@@ -220,6 +220,7 @@ void PlatformInfoImpl::InitInstMMadSocSpecAbility(map<string, vector<string>> &a
     }
 }
 
+
 void PlatformInfoImpl::InitSocVersion()
 {
     string socVersionStr;
