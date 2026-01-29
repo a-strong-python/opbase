@@ -104,7 +104,7 @@ typedef struct {
     bool isStaticShape = false; // true: include "staticList"
     bool customizedSimplifiedKey = false; // true: "simplifiedKeyMode" is 2
     NnopbaseLoadBinInfoType loadBinInfoType = kDynamicInfo;
-    uint32_t blockDim = 0U;
+    uint32_t numBlocks = 0U;
     uint32_t multiKernelType = 0U;
     std::unordered_map<uint64_t, MixRationParam> tilingKeyInfo;
     NnopbaseUChar *bin = nullptr;
@@ -154,7 +154,7 @@ struct MemsetOpInfo {
     uint8_t tilingData[NNOPBASE_TILIING_DATA_STRUCT_SIZE] = {};
     uint8_t workspacesSizes[NNOPBASE_WORKSPACE_STRUCT_SIZE] = {};
     uint64_t *tilingKey = nullptr;
-    uint32_t *blockDim = nullptr;
+    uint32_t *numBlocks = nullptr;
     uint32_t *scheMode = nullptr;
     uint32_t *dynUBufSize = nullptr;
 };
@@ -172,7 +172,7 @@ typedef struct {
     DoubleListNode dllNode;
     CoreType coreType = kCoreTypeEnd;
     bool isStaticShape = false;
-    uint32_t blockDim = 0U;
+    uint32_t numBlocks = 0U;
     uint8_t staticWorkspaceSizes[NNOPBASE_WORKSPACE_STRUCT_SIZE];
     std::string kernelName;
     uint32_t multiKernelType = 0U;
@@ -271,7 +271,7 @@ static inline void NnopbaseBinInfoInit(NnopbaseBinInfo *binInfo)
     binInfo->coreType = kCoreTypeEnd;
     binInfo->hasReg = false;
     binInfo->isStaticShape = false;
-    binInfo->blockDim = 0;
+    binInfo->numBlocks = 0;
     auto vec = op::internal::PtrCastTo<gert::ContinuousVector>(binInfo->staticWorkspaceSizes);
     vec->Init(NNOPBASE_NORM_MAX_WORKSPACE_NUMS);
     binInfo->initValues.clear();

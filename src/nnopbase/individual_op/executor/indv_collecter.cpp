@@ -297,10 +297,12 @@ aclnnStatus NnopbaseCollecterSetTiling(const NnopbaseJsonInfo &jsonInfo, TilingF
     if (opImpl != nullptr) {
         // check null at executor, some op no rt2 tiling
         *tiling = reinterpret_cast<TilingFun>(opImpl->tiling);
+        OP_LOGI("Get opImpl of %s success, tiling func is nullptr : %d", jsonInfo.opType.c_str(), opImpl->tiling == nullptr);
     } else {
+        OP_LOGW("Get tiling func of %s failed, opImpl is nullptr.", jsonInfo.opType.c_str());
         *tiling = nullptr;
     }
-    OP_LOGI("%s get tiling func from gert::DefaultOpImplSpaceRegistry.", jsonInfo.opType.c_str());
+    OP_LOGI("%s get tiling func from gert::DefaultOpImplSpaceRegistryV2.", jsonInfo.opType.c_str());
     return OK;
 }
 
@@ -645,6 +647,7 @@ aclnnStatus NnopbaseCollecterAddBinInfo(const string &key, NnopbaseRegInfo *cons
     // incremental update static bin
     if (jsonInfo.isStaticShape) {
         size_t hashKey = NnopbaseHashBinary(verbose, len) % NNOPBASE_NORM_MAX_BIN_BUCKETS;
+        // auto extraInfo = 
         NnopbaseBinInfo *findBin = NnopbaseCollecterFindBinInfo(regInfo, hashKey, verbose, len);
         if (findBin != nullptr) {
             OP_LOGI("%s binInfo already exists, no need to add.", regInfo->key.opType.c_str());
@@ -658,7 +661,7 @@ aclnnStatus NnopbaseCollecterAddBinInfo(const string &key, NnopbaseRegInfo *cons
     binInfo->simplifiedKey = key;
     binInfo->coreType = jsonInfo.coreType;
     binInfo->isStaticShape = jsonInfo.isStaticShape;
-    binInfo->blockDim = jsonInfo.blockDim;
+    binInfo->numBlocks = jsonInfo.numBlocks;
     binInfo->kernelName = jsonInfo.kernelName;
     binInfo->multiKernelType = jsonInfo.multiKernelType;
     binInfo->loadBinInfoType = jsonInfo.loadBinInfoType;
@@ -1063,7 +1066,7 @@ aclnnStatus NnopbaseUpdateStaticJsonInfo(nlohmann::json &binInfo, NnopbaseJsonIn
     jsonInfo.isStaticShape = true;
     try {
         auto binDesc = binInfo["binDesc"];
-        jsonInfo.blockDim = binDesc["blockDim"].get<uint32_t>();
+        jsonInfo.numBlocks = binDesc["blockDim"].get<uint32_t>();
         jsonInfo.kernelName = binDesc["kernelName"].get<std::string>();
         jsonInfo.workspaceSizeNum = binDesc["workspace"].size();
         if (binDesc["workspace"].size() <= NNOPBASE_NORM_MAX_WORKSPACE_NUMS) {
