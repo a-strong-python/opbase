@@ -14,6 +14,7 @@
 #include "individual_op_api.h"
 #include "individual_op_internal.h"
 #include "op_cache_internal.h"
+#include "executor/indv_bininfo.h"
 #include "executor/indv_collecter.h"
 #include "utils/file_faker.h"
 #include "utils/indv_soc.h"
@@ -35,6 +36,10 @@ extern aclnnStatus NnopbaseInit();
 #ifdef __cplusplus
 }
 #endif
+
+namespace {
+static const NnopbaseCoreNum coreNum{24, 48};
+}
 
 class NnopbaseUnitTest : public testing::Test {
 public:
@@ -1344,7 +1349,7 @@ TEST_F(NnopbaseUnitTest, NnopBaseFindStaticKernelFailed)
     int64_t numValueDepend = 0;
     MOCKER(NnopbaseInit).stubs().will(returnValue(ACLNN_ERR_RUNTIME_ERROR));
     const char *path = NnopbaseFindStaticKernel(opType, tensors, numTensors, dynamicIndex, dynamicCount,
-        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend);
+        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend, coreNum.aicNum, coreNum.aivNum);
     ASSERT_EQ(path, nullptr);
     aclDestroyTensor(tensor);
     NnopbaseUnsetEnvAndClearFolder();
@@ -1371,7 +1376,7 @@ TEST_F(NnopbaseUnitTest, NnopBaseFindStaticKernelOptypeFailed)
     const int64_t valueDepend[] = {};
     int64_t numValueDepend = 0;
     const char *path = NnopbaseFindStaticKernel(opType, tensors, numTensors, dynamicIndex, dynamicCount,
-        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend);
+        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend, coreNum.aicNum, coreNum.aivNum);
     ASSERT_EQ(path, nullptr);
     aclDestroyTensor(tensor);
     NnopbaseUnsetEnvAndClearFolder();
@@ -1399,7 +1404,7 @@ TEST_F(NnopbaseUnitTest, NnopBaseFindStaticKernelRefreshFailed)
     int64_t numValueDepend = 0;
     MOCKER(NnopbaseRefreshStaticKernelInfos).stubs().will(returnValue(ACLNN_ERR_PARAM_NULLPTR));
     const char *path = NnopbaseFindStaticKernel(opType, tensors, numTensors, dynamicIndex, dynamicCount,
-        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend);
+        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend, coreNum.aicNum, coreNum.aivNum);
     ASSERT_NE(path, nullptr);
     aclDestroyTensor(tensor);
     NnopbaseUnsetEnvAndClearFolder();
@@ -1425,7 +1430,7 @@ TEST_F(NnopbaseUnitTest, NnopBaseFindStaticKernelSuccess)
     const int64_t valueDepend[] = {};
     int64_t numValueDepend = 0;
     const char *path = NnopbaseFindStaticKernel(opType, tensors, numTensors, dynamicIndex, dynamicCount,
-        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend);
+        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend, coreNum.aicNum, coreNum.aivNum);
     ASSERT_NE(path, nullptr);
     aclDestroyTensor(tensor);
     NnopbaseUnsetEnvAndClearFolder();
@@ -1453,7 +1458,7 @@ TEST_F(NnopbaseUnitTest, NnopBaseFindStaticKernelWithValueDependSuccess)
     const int64_t valueDepend[] = {0};
     int64_t numValueDepend = 1;
     const char *path = NnopbaseFindStaticKernel(opType, tensors, numTensors, dynamicIndex, dynamicCount,
-        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend);
+        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend, coreNum.aicNum, coreNum.aivNum);
     ASSERT_NE(path, nullptr);
     aclDestroyTensor(tensor);
     NnopbaseUnsetEnvAndClearFolder();
@@ -1486,7 +1491,7 @@ TEST_F(NnopbaseUnitTest, NnopBaseFindStaticKernelWithFloatAttrSuccess)
     const int64_t valueDepend[] = {};
     int64_t numValueDepend = 0;
     const char *path = NnopbaseFindStaticKernel(opType, tensors, numTensors, dynamicIndex, dynamicCount,
-        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend);
+        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend, coreNum.aicNum, coreNum.aivNum);
     ASSERT_NE(path, nullptr);
     aclDestroyTensor(tensor);
     NnopbaseUnsetEnvAndClearFolder();
@@ -1519,7 +1524,7 @@ TEST_F(NnopbaseUnitTest, NnopBaseFindStaticKernelWithArrayAttrSuccess)
     const int64_t valueDepend[] = {};
     int64_t numValueDepend = 0;
     const char *path = NnopbaseFindStaticKernel(opType, tensors, numTensors, dynamicIndex, dynamicCount,
-        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend);
+        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend, coreNum.aicNum, coreNum.aivNum);
     ASSERT_NE(path, nullptr);
     aclDestroyTensor(tensor);
     NnopbaseUnsetEnvAndClearFolder();
@@ -1552,7 +1557,7 @@ TEST_F(NnopbaseUnitTest, NnopBaseFindStaticKernelWithArrayAttrNullptrSuccess)
     const int64_t valueDepend[] = {};
     int64_t numValueDepend = 0;
     const char *path = NnopbaseFindStaticKernel(opType, tensors, numTensors, dynamicIndex, dynamicCount,
-        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend);
+        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend, coreNum.aicNum, coreNum.aivNum);
     ASSERT_EQ(path, nullptr);
     aclDestroyTensor(tensor);
     NnopbaseUnsetEnvAndClearFolder();
@@ -1578,7 +1583,7 @@ TEST_F(NnopbaseUnitTest, NnopBaseFindStaticKernelOptionalNullSuccess)
     const int64_t valueDepend[] = {};
     int64_t numValueDepend = 0;
     const char *path = NnopbaseFindStaticKernel(opType, tensors, numTensors, dynamicIndex, dynamicCount,
-        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend);
+        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend, coreNum.aicNum, coreNum.aivNum);
     ASSERT_NE(path, nullptr);
     aclDestroyTensor(tensor);
     NnopbaseUnsetEnvAndClearFolder();
@@ -1604,7 +1609,7 @@ TEST_F(NnopbaseUnitTest, NnopBaseFindStaticKernelFail)
     const int64_t valueDepend[] = {};
     int64_t numValueDepend = 0;
     const char *path = NnopbaseFindStaticKernel(opType, tensors, numTensors, dynamicIndex, dynamicCount,
-        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend);
+        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend, coreNum.aicNum, coreNum.aivNum);
     ASSERT_EQ(path, nullptr);
     aclDestroyTensor(tensor);
     NnopbaseUnsetEnvAndClearFolder();
@@ -1878,7 +1883,7 @@ TEST_F(NnopbaseUnitTest, NnopBaseFindStaticKernelWithStringAttrSuccess)
     const int64_t valueDepend[] = {};
     int64_t numValueDepend = 0;
     const char *path = NnopbaseFindStaticKernel(opType, tensors, numTensors, dynamicIndex, dynamicCount,
-        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend);
+        numDynamic, attrs, numAttrs, implMode, deterMin, valueDepend, numValueDepend, coreNum.aicNum, coreNum.aivNum);
     ASSERT_NE(path, nullptr);
     aclDestroyTensor(tensor);
     NnopbaseUnsetEnvAndClearFolder();
