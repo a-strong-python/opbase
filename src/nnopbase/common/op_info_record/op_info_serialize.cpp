@@ -16,7 +16,7 @@
 #include <fstream>
 #include "opdev/op_log.h"
 #include "opdev/op_errno.h"
-
+#include "platform/platform_info.h"
 #include "tiling_context_to_json.h"
 #include "ini_parse.h"
 
@@ -259,6 +259,25 @@ int32_t OpInfoSerialize(const gert::TilingContext *ctx, const aclnnOpInfoRecord:
         nlohmann::json jsonDebug = TilingContextToJson(ctx, iniConfigMap, builtInJsonConfig["supportInfo"]);
         if (jsonDebug.is_null()) {
             return 0;
+        }
+        auto platformInfo = ctx->GetPlatformInfo();
+        if (platformInfo != nullptr) {
+            const std::string socInfoKey = "SoCInfo";
+            const std::string aicCntKey = "ai_core_cnt";
+            const std::string vecCoreCntKey = "vector_core_cnt";
+            const std::string cubeCoreCntKey = "cube_core_cnt";
+            uint32_t cubeCoreNum = 0U;
+            uint32_t vectorCoreNum = 0U;
+            std::map<std::string, std::string> res;
+            if (platformInfo->GetPlatformResWithLock(socInfoKey, res)) {
+                res[aicCntKey] = std::to_string(cubeCoreNum);
+                res[vecCoreCntKey] = std::to_string(vectorCoreNum);
+                res[cubeCoreCntKey] = std::to_string(cubeCoreNum);
+                platformInfo->SetPlatformResWithLock(socInfoKey, res);
+                jsonDebug["ai_core_cnt"] = cubeCoreNum;
+                jsonDebug["vector_core_cnt"] = vectorCoreNum;
+                jsonDebug["cube_core_cnt"] = cubeCoreNum;
+            }
         }
         jsonDebug["impl_mode"] = opt.impl_mode;
         jsonDebug["deterministic"] = opt.deterministic ? "true" : "false";
