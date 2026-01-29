@@ -44,7 +44,7 @@ typedef struct {
 const char *NnopbaseFindStaticKernel(const char *opType, const aclTensor* tensors[],
     int64_t numTensors, const int64_t dynamicIndex[], const int64_t dynamicCount[],
     int64_t numDynamic, const NnopbaseAttrAddr* attrs[], int64_t numAttrs, int64_t implMode, int64_t deterMode,
-    const int64_t valueDepend[], int64_t numValueDepend);
+    const int64_t valueDepend[], int64_t numValueDepend, int32_t aicNum, int32_t aivNum);
 
 
 /**
