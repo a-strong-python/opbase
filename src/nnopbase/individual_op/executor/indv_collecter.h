@@ -50,7 +50,7 @@ typedef struct {
 extern NnopbaseBinCollecter *gBinCollecter;
 aclnnStatus NnopbaseCollecterWork(NnopbaseBinCollecter *const collecter);
 NnopbaseBinInfo* NnopbaseCollecterFindBinInfo(NnopbaseRegInfo *const regInfo, const size_t hashKey,
-    const NnopbaseUChar *const verbose, const uint32_t verbLen);
+    const NnopbaseUChar *const verbose, const uint32_t verbLen, const ExtraBinDesc * const extraBinDesc = nullptr);
 void NnopbaseCollecterInsertBinInfo(NnopbaseRegInfo *const regInfo, NnopbaseBinInfo* binInfo);
 aclnnStatus NnopbaseCollecterAddBinInfo(const string &key, NnopbaseRegInfo *const regInfo, const NnopbaseJsonInfo &jsonInfo,
     const NnopbaseUChar *const verbose, const uint32_t len);
