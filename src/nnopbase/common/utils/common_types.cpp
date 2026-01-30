@@ -406,6 +406,7 @@ aclTensor::aclTensor(const aclScalar *value, op::DataType dataType)
 
 aclTensor::~aclTensor()
 {
+    OP_LOGI("=== this: %p", this);
     if (!isView_) {
         if (GetPlacement() == op::TensorPlacement::kOnHost) {
             auto addr = static_cast<char *>(storage_->GetAddr());
@@ -479,6 +480,7 @@ int64_t aclTensor::Numel() const
 
 op::DataType aclTensor::GetDataType() const
 {
+    OP_LOGI("=== this: %p, tensor_: %p", this, tensor_);
     if (tensor_) {
         return tensor_->GetDataType();
     } else {

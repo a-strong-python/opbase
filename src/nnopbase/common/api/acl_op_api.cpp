@@ -36,6 +36,7 @@ aclTensor *aclCreateTensor(const int64_t *viewDims, uint64_t viewDimsNum, aclDat
     ADD_TRY_CATCH(
         tensor = new aclTensor(viewDims, viewDimsNum, dataType, stride, offset, format, storageDims, storageDimsNum,
                             tensorData);
+        OP_LOGI("=== tensor: %p", tensor);
         return tensor;
     ,
         OP_LOGE(ACLNN_ERR_INNER, "aclCreateTensor error.");
@@ -127,6 +128,7 @@ aclScalarList *aclCreateScalarList(const aclScalar *const *value, uint64_t size)
 
 aclnnStatus aclDestroyTensor(const aclTensor *tensor)
 {
+    OP_LOGI("=== tensor: %p", tensor);
     if (tensor == nullptr) {
         return OK;
     }
