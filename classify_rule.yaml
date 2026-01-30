@@ -22,6 +22,8 @@ ops_base:
       - include/nnopbase/opdev/aicpu/
       - src/op_common/log/log.cpp
       - src/op_common/op_host/infershape_broadcast_util.cpp
+      - src/op_common/op_host/infershape_reduce_util.cpp
+      - src/op_common/op_host/uitl/shape_util.cpp
   llt:
     ut_check: true
     st_check: false
