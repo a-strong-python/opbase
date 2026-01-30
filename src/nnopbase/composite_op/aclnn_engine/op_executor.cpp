@@ -454,6 +454,8 @@ aclTensor *aclOpExecutor::AllocTensor(const op::Shape &shape, op::DataType dataT
     aclTensor *tensor = nullptr;
     ADD_TRY_CATCH(
         tensor = new aclTensor(shape, dataType, format, nullptr);
+        OP_LOGI("=== tensor: %p", tensor);
+        printf("=== tid: %lu, opname: %s, AllocTensor tensor: %p\n", op::OpLog::GetTid(), GetOpName().c_str(), tensor);
         allocatedObjList_.push_back(tensor);
         allocatedTensorList_.push_back(tensor);
         return tensor;
@@ -470,6 +472,8 @@ aclTensor *aclOpExecutor::AllocTensor(const op::Shape &storageShape, const op::S
     aclTensor *tensor = nullptr;
     ADD_TRY_CATCH(
         tensor = new aclTensor(storageShape, originShape, dataType, storageFormat, originFormat, nullptr);
+        OP_LOGI("=== tensor: %p", tensor);
+        printf("=== tid: %lu, opname: %s, AllocTensor tensor: %p\n", op::OpLog::GetTid(), GetOpName().c_str(), tensor);
         allocatedObjList_.push_back(tensor);
         allocatedTensorList_.push_back(tensor);
         return tensor;
@@ -484,6 +488,8 @@ aclTensor *aclOpExecutor::AllocTensor(op::DataType dataType, op::Format storageF
     aclTensor *tensor = nullptr;
     ADD_TRY_CATCH(
         tensor = new aclTensor(dataType, storageFormat, originFormat);
+        OP_LOGI("=== tensor: %p", tensor);
+        printf("=== tid: %lu, opname: %s, AllocTensor tensor: %p\n", op::OpLog::GetTid(), GetOpName().c_str(), tensor);
         allocatedObjList_.push_back(tensor);
         allocatedTensorList_.push_back(tensor);
         return tensor;
