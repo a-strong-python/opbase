@@ -1144,8 +1144,8 @@ TEST_F(NnopbaseExecutorUnitTest, TestExecutorInit)
 
 class UtDump : public Adx::DumpStub {
   public:
-    int32_t AdumpDumpTensorV2(const std::string &opType, const std::string &opName,
-                            const std::vector<Adx::TensorInfoV2> &tensors, aclrtStream stream)
+    int32_t AdumpDumpTensor(const std::string &opType, const std::string &opName,
+                            const std::vector<Adx::TensorInfo> &tensors, aclrtStream stream)
     {
         if (opType.find("L2DfxAbscent_") != string::npos) {
             for (auto &info : tensors) {
@@ -1187,7 +1187,7 @@ TEST_F(NnopbaseExecutorUnitTest, NnobaseDumpTensorWorkspaceCheck)
 void *exceptionDumpWorkspaceAddr = nullptr;
 class UtExceptionDump : public Adx::DumpStub {
   public:
-    int32_t AdumpAddExceptionOperatorInfoV2(const Adx::OperatorInfoV2 &opInfo)
+    int32_t AdumpAddExceptionOperatorInfo(const Adx::OperatorInfo &opInfo)
     {
         if (opInfo.opType == "bninference_d_kernel") {
             EXPECT_EQ(opInfo.additionalInfo.at("workspace_bytes"), std::string("0 "));

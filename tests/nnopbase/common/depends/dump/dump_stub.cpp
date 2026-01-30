@@ -15,15 +15,15 @@ namespace Adx {
 thread_local std::shared_ptr<DumpStub> DumpStub::instance_;
 thread_local DumpStub* DumpStub::fake_instance_;
 
-int32_t AdumpDumpTensorV2(const std::string &opType, const std::string &opName,
-                        const std::vector<TensorInfoV2> &tensors, aclrtStream stream)
+int32_t AdumpDumpTensor(const std::string &opType, const std::string &opName,
+                        const std::vector<TensorInfo> &tensors, aclrtStream stream)
 {
-    return DumpStub::GetInstance()->AdumpDumpTensorV2(opType, opName, tensors, stream);
+    return DumpStub::GetInstance()->AdumpDumpTensor(opType, opName, tensors, stream);
 }
 
-int32_t AdumpAddExceptionOperatorInfoV2(const OperatorInfoV2 &opInfo)
+int32_t AdumpAddExceptionOperatorInfo(const OperatorInfo &opInfo)
 {
-    return DumpStub::GetInstance()->AdumpAddExceptionOperatorInfoV2(opInfo);
+    return DumpStub::GetInstance()->AdumpAddExceptionOperatorInfo(opInfo);
 }
 
 void *AdumpGetSizeInfoAddr(uint32_t space, uint32_t &atomicIndex) {

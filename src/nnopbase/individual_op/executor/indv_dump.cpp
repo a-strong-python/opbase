@@ -30,7 +30,7 @@ constexpr uint32_t NNOPBASE_EXCEPTION_DUMP_HEAD = 2U;
 constexpr uint16_t NNOPBASE_MODEL_ID = 61; // OP model
 
 namespace {
-void FillTensorInfo(Adx::TensorInfoV2 &info, gert::Tensor *rtTensor)
+void FillTensorInfo(Adx::TensorInfo &info, gert::Tensor *rtTensor)
 {
     info.tensorSize = static_cast<size_t>(op::CalcShapeBytes(rtTensor->GetStorageShape().GetShapeSize(),
         rtTensor->GetDataType()));
@@ -93,7 +93,7 @@ void NnopbaseGetWorkspaceInfo(NnopbaseExecutor *const executor, std::string &wor
 }
 
 void NnopbasePrepareDumpTensor(NnopbaseTensors &tensors, const Adx::TensorType ioType,
-                               const NnopbaseChar *const opType, std::vector<Adx::TensorInfoV2> &dumpTensors)
+                               const NnopbaseChar *const opType, std::vector<Adx::TensorInfo> &dumpTensors)
 {
     for (size_t i = 0U; i < tensors.num; i++) {
         OP_LOGI("Start to parse op %s index %zu to dump.", opType, i);
@@ -102,7 +102,7 @@ void NnopbasePrepareDumpTensor(NnopbaseTensors &tensors, const Adx::TensorType i
             OP_LOGD("Op %s optional input %zu is null.", opType, i);
             continue;
         }
-        Adx::TensorInfoV2 info;
+        Adx::TensorInfo info;
         FillTensorInfo(info, &(tensor.rt2Tensor));
         info.type = ioType;
         info.addrType = Adx::AddressType::TRADITIONAL;
@@ -113,9 +113,9 @@ void NnopbasePrepareDumpTensor(NnopbaseTensors &tensors, const Adx::TensorType i
 }
 
 inline void NnopbasePrepareOutputShapeDumpTensor(
-    NnopbaseExecutor *const executor, gert::Tensor *outputShapeTensor, std::vector<Adx::TensorInfoV2> &dumpTensors)
+    NnopbaseExecutor *const executor, gert::Tensor *outputShapeTensor, std::vector<Adx::TensorInfo> &dumpTensors)
 {
-    Adx::TensorInfoV2 info;
+    Adx::TensorInfo info;
     *outputShapeTensor = {{{9}, {9}},  // shape
         {ge::FORMAT_ND, ge::FORMAT_ND, {}},        // format
         gert::kOnDeviceHbm,                        // placement
@@ -134,7 +134,7 @@ inline void NnopbaseDumpTensors(NnopbaseExecutor *executor, Adx::TensorType ioTy
 {
     auto &tensors = ioType == Adx::TensorType::INPUT ? executor->args->inputs : executor->args->outputs;
     OP_LOGI("Start to dump, op type %s.", opType);
-    std::vector<Adx::TensorInfoV2> dumpTensors;
+    std::vector<Adx::TensorInfo> dumpTensors;
     NnopbasePrepareDumpTensor(tensors, ioType, opType, dumpTensors);
     gert::Tensor outputShapeTensor;
     if ((ioType == Adx::TensorType::OUTPUT) && (tensors.outPutShapeArgsOffset != 0U)) {
@@ -143,8 +143,8 @@ inline void NnopbaseDumpTensors(NnopbaseExecutor *executor, Adx::TensorType ioTy
 
     std::string l2Name = std::string("L2DfxAbscent_") + std::to_string(op::internal::OpGetLogSequence());
     std::string l0Name = std::string("_L0") + std::string(opType);
-    const auto res = Adx::AdumpDumpTensorV2(l2Name, l0Name, dumpTensors, stream);
-    OP_LOGI("AdumpDumpTensorV2 res = %d.", res);
+    const auto res = Adx::AdumpDumpTensor(l2Name, l0Name, dumpTensors, stream);
+    OP_LOGI("AdumpDumpTensor res = %d.", res);
 }
 
 aclnnStatus NnopbaseIsSaturationOverflow(const bool is910b, aclrtStream stream, bool &isOverflow)
@@ -247,7 +247,7 @@ void NnopbaseDumpData(NnopbaseExecutor *executor, Adx::TensorType ioType, aclrtS
     }
 }
 
-aclnnStatus NnopbasePrepareWorkspaceDumpTensor(NnopbaseExecutor *executor, std::vector<Adx::TensorInfoV2> &dumpTensors)
+aclnnStatus NnopbasePrepareWorkspaceDumpTensor(NnopbaseExecutor *executor, std::vector<Adx::TensorInfo> &dumpTensors)
 {
     const auto workspacesSizes = NnopbaseGetWorkspacesSizesFromArgs(executor->args);
     executor->workspaces.workspaceTensor = std::vector<gert::Tensor>(workspacesSizes->GetSize());
@@ -263,7 +263,7 @@ aclnnStatus NnopbasePrepareWorkspaceDumpTensor(NnopbaseExecutor *executor, std::
         executor->workspaces.workspaceTensor[i].SetSize(static_cast<int64_t>(workspacesSizes->GetData()[i]));
         NNOPBASE_ASSERT_TRUE_RETVAL(executor->workspaces.workspaceTensor[i].MutableTensorData().SetAddr(
             executor->workspaces.workspaces[i], nullptr) == ge::GRAPH_SUCCESS);
-        Adx::TensorInfoV2 info;
+        Adx::TensorInfo info;
         FillTensorInfo(info, &executor->workspaces.workspaceTensor[i]);
         info.type = Adx::TensorType::WORKSPACE;
         info.addrType = Adx::AddressType::TRADITIONAL;
@@ -285,15 +285,15 @@ aclnnStatus NnopbasePrepareExceptionDumpInfo(NnopbaseExecutor *const executor, a
         NNOPBASE_ASSERT_RTOK_RETVAL(aclrtStreamGetId(stream, &streamId));
         NNOPBASE_ASSERT_RTOK_RETVAL(aclrtGetDevice(&deviceId));
 
-        std::vector<Adx::TensorInfoV2> dumpInTensors;
-        std::vector<Adx::TensorInfoV2> dumpOutTensors;
+        std::vector<Adx::TensorInfo> dumpInTensors;
+        std::vector<Adx::TensorInfo> dumpOutTensors;
         NnopbasePrepareDumpTensor(executor->args->inputs, Adx::TensorType::INPUT, executor->opType, dumpInTensors);
         NnopbasePrepareDumpTensor(executor->args->outputs, Adx::TensorType::OUTPUT, executor->opType, dumpOutTensors);
         gert::Tensor outputShapeTensor;
         if (executor->args->outputs.outPutShapeArgsOffset != 0U) {
             NnopbasePrepareOutputShapeDumpTensor(executor, &outputShapeTensor, dumpOutTensors);
         }
-        std::vector<Adx::TensorInfoV2> dumpWorkSpaceTensors;
+        std::vector<Adx::TensorInfo> dumpWorkSpaceTensors;
         NNOPBASE_ASSERT_OK_RETVAL(NnopbasePrepareWorkspaceDumpTensor(executor, dumpWorkSpaceTensors));
 
         const std::string l2Name(executor->opType);
@@ -312,7 +312,7 @@ aclnnStatus NnopbasePrepareExceptionDumpInfo(NnopbaseExecutor *const executor, a
         NnopbaseGetWorkspaceInfo(executor, workspaceBytes, workspaceAddrs);
         const std::string &allAttrs = nnopbase::ToStr(executor->attrs);
 
-        Adx::OperatorInfoV2 opInfo = op::internal::OperatorInfoBuilder(l2Name, l0Name)
+        Adx::OperatorInfo opInfo = op::internal::OperatorInfoBuilder(l2Name, l0Name)
             .Task(deviceId, taskId, static_cast<uint32_t>(streamId))
             .TensorInfo(dumpInTensors)
             .TensorInfo(dumpOutTensors)
@@ -328,7 +328,7 @@ aclnnStatus NnopbasePrepareExceptionDumpInfo(NnopbaseExecutor *const executor, a
             .AdditionInfo("tiling_data", tilingData)
             .DeviceInfo("args before execute", executor->argsExt.args, executor->argsExt.argsSize)
             .Build();
-        auto res = AdumpAddExceptionOperatorInfoV2(opInfo);
+        auto res = AdumpAddExceptionOperatorInfo(opInfo);
         OP_LOGI("AdumpAddExceptionOperatorInfo L2 = %s, L0 = %s, device_id = %d, task_id = %u, stream_id = %u, "
                 "res = %d.", l2Name.c_str(), l0Name.c_str(), deviceId, taskId, streamId, res);
     }

@@ -32,13 +32,13 @@ class DumpStub {
         return instance_.get();
     }
 
-    virtual int32_t AdumpDumpTensorV2(const std::string &opType, const std::string &opName,
-                                    const std::vector<Adx::TensorInfoV2> &tensors, aclrtStream stream)
+    virtual int32_t AdumpDumpTensor(const std::string &opType, const std::string &opName,
+                                    const std::vector<Adx::TensorInfo> &tensors, aclrtStream stream)
     {
         return 0;
     }
 
-    virtual int32_t AdumpAddExceptionOperatorInfoV2(const OperatorInfoV2 &opInfo)
+    virtual int32_t AdumpAddExceptionOperatorInfo(const OperatorInfo &opInfo)
     {
         return 0;
     }

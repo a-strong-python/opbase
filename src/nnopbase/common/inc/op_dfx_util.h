@@ -122,7 +122,7 @@ public:
         return *this;
     }
 
-    OperatorInfoBuilder &TensorInfo(const std::vector<Adx::TensorInfoV2> &tensors)
+    OperatorInfoBuilder &TensorInfo(const std::vector<Adx::TensorInfo> &tensors)
     {
         for (auto &it : tensors) {
             info_.tensorInfos.emplace_back(it);
@@ -149,13 +149,13 @@ public:
         return *this;
     }
 
-    Adx::OperatorInfoV2 Build()
+    Adx::OperatorInfo Build()
     {
         return info_;
     }
 
 private:
-    Adx::OperatorInfoV2 info_;
+    Adx::OperatorInfo info_;
 };
 
 template<typename... Args>

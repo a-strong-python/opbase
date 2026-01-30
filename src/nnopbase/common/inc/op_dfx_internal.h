@@ -62,15 +62,15 @@ void ReportNodeContextIdInfo(uint64_t summaryId);
 void ChangeAclTenorAddrWithOffset(const aclTensor *tensor, std::vector<AddrRestorer> &record);
 void RecoverAclTensorAddr(std::vector<AddrRestorer> &record);
 
-void PrepareDumpTensor(std::vector<Adx::TensorInfoV2> &dumpTensors,
+void PrepareDumpTensor(std::vector<Adx::TensorInfo> &dumpTensors,
                        const std::vector<const aclTensor *> &aclTensors,
                        OpIOType ioType, std::vector<AddrRestorer> &record);
 
-void PrepareDumpTensor(std::vector<Adx::TensorInfoV2> &dumpTensors,
+void PrepareDumpTensor(std::vector<Adx::TensorInfo> &dumpTensors,
                        const std::vector<op::Tensor *> &opTensors,
                        OpIOType ioType);
 
-void PrepareDumpTensor(std::vector<Adx::TensorInfoV2> &dumpTensors, const std::vector<const aclTensor *> &aclTensors,
+void PrepareDumpTensor(std::vector<Adx::TensorInfo> &dumpTensors, const std::vector<const aclTensor *> &aclTensors,
     const std::vector<uint32_t> &tensorsIdxList, OpIOType ioType, std::vector<AddrRestorer> &record);
 
 void DumpL2(const std::vector<const aclTensor *> &tensors,
@@ -131,7 +131,7 @@ inline void ReportAttrInfo(OpArgList &attrs, std::string &attrStr, std::vector<A
         [&attrInfos, &attrStr](size_t idx, OpArg &elem) { SummaryAttrArg(idx, elem, attrInfos, attrStr); });
 }
 
-inline void PrepareL0DumpTensor(std::vector<Adx::TensorInfoV2> &dumpTensors, OpArgList &tensors, OpIOType ioType,
+inline void PrepareL0DumpTensor(std::vector<Adx::TensorInfo> &dumpTensors, OpArgList &tensors, OpIOType ioType,
                                 std::vector<AddrRestorer> &record)
 {
     std::vector<const aclTensor *> aclTensors;
@@ -139,8 +139,8 @@ inline void PrepareL0DumpTensor(std::vector<Adx::TensorInfoV2> &dumpTensors, OpA
     PrepareDumpTensor(dumpTensors, aclTensors, ioType, record);
 }
 
-void AddExceptionDumpOperatorInfo(const std::vector<Adx::TensorInfoV2> &dumpInTensors,
-    const std::vector<Adx::TensorInfoV2> &dumpOutTensors, const std::vector<Adx::TensorInfoV2> &dumpWorkSpaceTensors,
+void AddExceptionDumpOperatorInfo(const std::vector<Adx::TensorInfo> &dumpInTensors,
+    const std::vector<Adx::TensorInfo> &dumpOutTensors, const std::vector<Adx::TensorInfo> &dumpWorkSpaceTensors,
     const OpLogInfo &opLogInfo, const aclrtStream stream);
 
 void PrepareExceptionDumpInfo(OpArgContext *args, const OpLogInfo &opLogInfo, bool genPlaceholder, bool hasDevPtrArg_,
