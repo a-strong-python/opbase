@@ -8,12 +8,14 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <iostream>
 #include <sstream>
 #include <securec.h>
 #include <graph/utils/type_utils.h>
 #include <stdexcept>
 #include "opdev/data_type_utils.h"
 #include "opdev/format_utils.h"
+#include "opdev/op_log.h"
 #include "bridge_graph.h"
 #include "bridge_pool.h"
 #include "type_utils.h"
@@ -406,6 +408,8 @@ aclTensor::aclTensor(const aclScalar *value, op::DataType dataType)
 
 aclTensor::~aclTensor()
 {
+    OP_LOGI("=== this: %p", this);
+    printf("=== tid: %lu, ~aclTensor tensor: %p", OpLog::GetTid(), this);
     if (!isView_) {
         if (GetPlacement() == op::TensorPlacement::kOnHost) {
             auto addr = static_cast<char *>(storage_->GetAddr());
@@ -479,6 +483,8 @@ int64_t aclTensor::Numel() const
 
 op::DataType aclTensor::GetDataType() const
 {
+    OP_LOGI("=== this: %p, tensor_: %p", this, tensor_);
+    printf("=== tid: %lu, opname: %s, aclTensor::GetDataType() tensor: %p, tensor_: %p", OpLog::GetTid(), GetOpName().c_str(), this, tensor_);
     if (tensor_) {
         return tensor_->GetDataType();
     } else {

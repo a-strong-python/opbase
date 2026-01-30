@@ -9,12 +9,15 @@
  */
 
 #include <atomic>
+#include <iostream>
+
 #include "aclnn/aclnn_base.h"
 #include "opdev/format_utils.h"
 #include "opdev/data_type_utils.h"
 #include "opdev/shape_utils.h"
 #include "opdev/op_dfx.h"
 #include "opdev/op_executor.h"
+#include "opdev/op_log.h"
 #include "individual_op_api.h"
 #include "executor/indv_executor.h"
 #include "kernel_utils.h"
@@ -37,6 +40,8 @@ aclTensor *aclCreateTensor(const int64_t *viewDims, uint64_t viewDimsNum, aclDat
     ADD_TRY_CATCH(
         tensor = new aclTensor(viewDims, viewDimsNum, dataType, stride, offset, format, storageDims, storageDimsNum,
                             tensorData);
+        OP_LOGI("=== tensor: %p", tensor);
+        printf("=== tid: %lu, aclCreateTensor tensor: %p", OpLog::GetTid(), tensor);
         return tensor;
     ,
         OP_LOGE(ACLNN_ERR_INNER, "aclCreateTensor error.");
@@ -128,6 +133,8 @@ aclScalarList *aclCreateScalarList(const aclScalar *const *value, uint64_t size)
 
 aclnnStatus aclDestroyTensor(const aclTensor *tensor)
 {
+    OP_LOGI("=== tensor: %p", tensor);
+    printf("=== tid: %lu, aclDestroyTensor tensor: %p", OpLog::GetTid(), tensor);
     if (tensor == nullptr) {
         return OK;
     }
