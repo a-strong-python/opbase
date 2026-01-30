@@ -73,7 +73,7 @@ target_link_libraries(nnopbase
 
 target_compile_definitions(nnopbase PRIVATE google=ascend_private ACLNN_LOG_FMT_CHECK LOG_CPP)
 target_compile_options(nnopbase PRIVATE
-    -O2 -fno-common -Wextra -Wfloat-equal -D_FORTIFY_SOURCE=2)
+    -g -O0 -fno-common -Wextra -Wfloat-equal -D_FORTIFY_SOURCE=2)
 
 # common
 add_subdirectory(common)

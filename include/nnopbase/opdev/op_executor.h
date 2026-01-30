@@ -11,6 +11,7 @@
 #ifndef OP_API_WORKSPACE_UTILS_H
 #define OP_API_WORKSPACE_UTILS_H
 
+#include <iostream>
 #include "common_types.h"
 #include "opdev/data_type_utils.h"
 #include "fast_vector.h"
@@ -98,6 +99,8 @@ public:
         aclTensor *tensor = nullptr;
         try {
             tensor = new aclTensor(value, size, dataType);
+            OP_LOGI("=== ConvertToTensor T value, tensor: %p", tensor);
+            // printf("=== tid: %lu, opname: %s, ConvertToTensor tensor: %p\n", op::OpLog::GetTid(), GetOpName().c_str(), tensor);
             allocatedObjList_.push_back(tensor);
             allocatedTensorList_.push_back(tensor);
             return tensor;
