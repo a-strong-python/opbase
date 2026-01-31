@@ -779,8 +779,7 @@ aclnnStatus NnopbaseCollecterConvertCustomizedVerbKey(const NnopbaseChar *const 
     return OK;
 }
 
-aclnnStatus NnopbaseCollecterConvertDynamicVerbKey(const NnopbaseChar *const strKey,
-                                                   NnopbaseUChar *const binKey, uint32_t *const size)
+aclnnStatus NnopbaseCollecterConvertDynamicVerbKey(const NnopbaseChar *const strKey, NnopbaseUChar *const binKey, uint32_t *const size)
 {
     const size_t len = strlen(strKey);
     OP_LOGI("Start convert dynamic verbose key %s, size=%zu.", strKey, len);
@@ -802,8 +801,7 @@ aclnnStatus NnopbaseCollecterConvertDynamicVerbKey(const NnopbaseChar *const str
             case NNOPBASE_COMPILE_ARGS_INDEX: {
                 if (strKey[i] != '/') {
                     if ((strKey[i] == '0') || (strKey[i] == '1') || (strKey[i] == '2')) {
-                        int32_t offsetNumber = static_cast<NnopbaseUChar>(strKey[i]) - '0';
-                        key = NnopbaseAppend1Byte(key, static_cast<NnopbaseUChar>(offsetNumber));
+                        key = NnopbaseAppend1Byte(key, static_cast<NnopbaseUChar>(static_cast<NnopbaseUChar>(strKey[i]) - '0'));
                     }
                 } else {
                     index++;
