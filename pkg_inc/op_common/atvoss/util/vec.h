@@ -276,6 +276,15 @@ struct Erf : public ElemwiseUnaryOP<T, T, 0, 0, true> {
 };
 
 template <class T>
+struct ErfFast : public ElemwiseUnaryOP<T, T, 0, 0, true> {
+  __aicore__ inline ErfFast(LocalTensor<T>& dst, LocalTensor<T>& src, int count) {
+#ifdef __CCE_AICORE__
+    AscendC::Erf(dst, src, count);
+#endif
+  }
+};
+
+template <class T>
 struct Sqrt : public ElemwiseUnaryOP<T, T> {
     __aicore__ inline Sqrt(LocalTensor<T>& dst, LocalTensor<T>& src, int count)
     {
