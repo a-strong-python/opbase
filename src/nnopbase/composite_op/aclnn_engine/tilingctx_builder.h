@@ -194,8 +194,10 @@ private:
     TilingData *tilingData_{nullptr};
 
     void BuildTilingCtx();
+    aclnnStatus ResizeTilingCtx(size_t requiredCapacity);  // Resize tilingCtx_ for dynamic expansion
 
 private:
+    size_t tilingCtxCapacity_{0};  // Current capacity for tilingCtx_ values array
     constexpr static size_t tilingOutputNum_ = kOutputNum;
     KernelRunContext *tilingCtx_{nullptr};
     AsyncAnyValue *tilingCtxValue_{nullptr};

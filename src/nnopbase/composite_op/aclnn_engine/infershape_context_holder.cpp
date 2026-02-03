@@ -18,17 +18,50 @@ constexpr size_t INFER_SHAPE_VALUES_OFFSET = 2;
 
 void InferShapeContextHolder::BuildInferShapeContext()
 {
-    auto ctxSize = sizeof(KernelRunContext) + sizeof(AsyncAnyValue *) * (MAX_OP_ARG_NUM + inferShapeValueNum_);
+    ctxCapacity_ = INITIAL_OP_ARG_NUM;
+    auto ctxSize = sizeof(KernelRunContext) + sizeof(AsyncAnyValue *) * (ctxCapacity_ + inferShapeValueNum_);
     inferShapeCtx_ = static_cast<KernelRunContext *>(malloc(ctxSize));
     OP_CHECK(inferShapeCtx_ != nullptr, OP_LOGE(ACLNN_ERR_INNER, "malloc failed. %zu", ctxSize), return);
+    (void)memset_s(inferShapeCtx_, ctxSize, 0, ctxSize);
     size_t sz = sizeof(AsyncAnyValue) * inferShapeValueNum_;
     inferShapeValues_ = static_cast<AsyncAnyValue *>(malloc(sz));
     OP_CHECK(inferShapeValues_ != nullptr, OP_LOGE(ACLNN_ERR_INNER, "malloc failed. %zu", sz), return);
 }
 
-aclnnStatus InferShapeContextHolder::UpdateInferShapeContext(const KernelContextHolder *kernelCtx) const
+aclnnStatus InferShapeContextHolder::ResizeInferShapeCtx(size_t requiredCapacity)
+{
+    if (requiredCapacity <= ctxCapacity_) {
+        return ACLNN_SUCCESS;
+    }
+
+    size_t newCapacity = CalculateNextCapacity(ctxCapacity_, requiredCapacity);
+    size_t newCtxSize = sizeof(KernelRunContext) + sizeof(AsyncAnyValue *) * (newCapacity + inferShapeValueNum_);
+    KernelRunContext *newCtx = static_cast<KernelRunContext *>(realloc(inferShapeCtx_, newCtxSize));
+    OP_CHECK(newCtx != nullptr, OP_LOGE(ACLNN_ERR_INNER, "failed to realloc inferShapeCtx to size %zu", newCapacity),
+        return ACLNN_ERR_INNER);
+
+    // Initialize newly allocated memory
+    if (newCapacity > ctxCapacity_) {
+        size_t oldValuesSize = sizeof(AsyncAnyValue *) * (ctxCapacity_ + inferShapeValueNum_);
+        size_t newValuesSize = sizeof(AsyncAnyValue *) * (newCapacity + inferShapeValueNum_);
+        (void)memset_s(reinterpret_cast<uint8_t *>(newCtx) + sizeof(KernelRunContext) + oldValuesSize,
+                       newValuesSize - oldValuesSize, 0, newValuesSize - oldValuesSize);
+    }
+
+    inferShapeCtx_ = newCtx;
+    ctxCapacity_ = newCapacity;
+    OP_LOGI("Successfully expanded inferShapeCtx capacity to %zu", newCapacity);
+    return ACLNN_SUCCESS;
+}
+
+aclnnStatus InferShapeContextHolder::UpdateInferShapeContext(const KernelContextHolder *kernelCtx)
 {
     CHECK_COND(kernelCtx != nullptr, ACLNN_ERR_RUNTIME_ERROR, "kernelCtx is NULL");
+
+    size_t requiredSize = kernelCtx->inputNum_ + kernelCtx->outputNum_ + inferShapeValueNum_;
+    OP_CHECK(ResizeInferShapeCtx(requiredSize) == ACLNN_SUCCESS,
+        OP_LOGE(ACLNN_ERR_INNER, "failed to resize inferShapeCtx for required size %zu", requiredSize),
+        return ACLNN_ERR_INNER);
 
     inferShapeCtx_->compute_node_info = kernelCtx->computeNodeInfo_;
     inferShapeCtx_->kernel_extend_info = &kernelCtx->kernelExtendInfo_;

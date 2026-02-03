@@ -185,8 +185,19 @@ constexpr size_t MAX_TILING_DATA_SIZE = 800 * 1024; // max raw tiling data size
 
 constexpr size_t MAX_ATTR_STRING_SIZE = 1024; // max op attr string length
 constexpr size_t ATTR_CAPACITY = 32 * 1024;   // max total op attr data size in Bytes
-constexpr size_t MAX_OP_ARG_NUM = 1024;       // max op input/output arg count
+constexpr size_t INITIAL_OP_ARG_NUM = 64;     // initial op input/output arg count (will auto-expand)
 constexpr size_t MAX_OP_TYPE_COUNT = 512;     // max registed op type
+
+// Helper function for calculating next capacity (similar to std::vector growth strategy)
+inline constexpr size_t CalculateNextCapacity(size_t currentCapacity, size_t requiredSize)
+{
+    constexpr size_t DOUBLE = 2;
+    size_t newCapacity = currentCapacity > 0 ? currentCapacity : INITIAL_OP_ARG_NUM;
+    while (newCapacity < requiredSize) {
+        newCapacity *= DOUBLE;
+    }
+    return newCapacity;
+}
 } // namespace op::internal
 
 #endif
