@@ -21,8 +21,109 @@
 #include "op_ctx_def.h"
 #include "opdev/op_errno.h"
 #include "opdev/op_dfx.h"
+#include "dynamic_buffer.h"
 
 namespace op::internal {
+
+/**
+ * @brief Dynamic buffer for ComputeNodeInfo with complex memory layout.
+ *
+ * Memory layout:
+ *   ComputeNodeInfo struct
+ *   AnchorInstanceInfo anchors[capacity]
+ *   CompileTimeTensorDesc descs[capacity]
+ *   RuntimeAttrsDef + ATTR_CAPACITY bytes
+ */
+class ComputeNodeBuffer {
+public:
+    static constexpr size_t DEFAULT_INITIAL_CAPACITY = 1024;
+    static constexpr size_t GROWTH_FACTOR = 2;
+
+    explicit ComputeNodeBuffer(size_t initialCapacity = DEFAULT_INITIAL_CAPACITY)
+        : capacity_(initialCapacity), bufferSize_(0), data_(nullptr)
+    {
+        Allocate();
+    }
+
+    ~ComputeNodeBuffer()
+    {
+        if (data_ != nullptr) {
+            std::free(data_);
+            data_ = nullptr;
+        }
+    }
+
+    // Disable copy
+    ComputeNodeBuffer(const ComputeNodeBuffer&) = delete;
+    ComputeNodeBuffer& operator=(const ComputeNodeBuffer&) = delete;
+
+    aclnnStatus Reserve(size_t minCapacity)
+    {
+        if (minCapacity <= capacity_) {
+            return ACLNN_SUCCESS;
+        }
+
+        // Double capacity until requirement is met
+        size_t newCapacity = capacity_;
+        while (newCapacity < minCapacity) {
+            newCapacity *= GROWTH_FACTOR;
+        }
+
+        size_t newSize = CalculateSize(newCapacity);
+        void* newData = std::realloc(data_, newSize);
+        if (newData == nullptr) {
+            OP_LOGE(ACLNN_ERR_INNER, "realloc failed for ComputeNodeInfo size %zu", newSize);
+            return ACLNN_ERR_INNER;
+        }
+
+        // Initialize newly allocated memory
+        if (newSize > bufferSize_) {
+            (void)std::memset(static_cast<uint8_t*>(newData) + bufferSize_, 0, newSize - bufferSize_);
+        }
+
+        data_ = newData;
+        bufferSize_ = newSize;
+        capacity_ = newCapacity;
+        OP_LOGI("ComputeNodeBuffer resized to capacity %zu", capacity_);
+        return ACLNN_SUCCESS;
+    }
+
+    ComputeNodeInfo* Info() const { return static_cast<ComputeNodeInfo*>(data_); }
+    AnchorInstanceInfo* Anchors() const
+    {
+        return data_ ? reinterpret_cast<AnchorInstanceInfo*>(&Info()->place_holder) : nullptr;
+    }
+    size_t Capacity() const { return capacity_; }
+    size_t BufferSize() const { return bufferSize_; }
+    bool IsValid() const { return data_ != nullptr; }
+
+private:
+    void Allocate()
+    {
+        bufferSize_ = CalculateSize(capacity_);
+        data_ = std::malloc(bufferSize_);
+        if (data_ != nullptr) {
+            (void)std::memset(data_, 0, bufferSize_);
+        } else {
+            capacity_ = 0;
+            bufferSize_ = 0;
+            OP_LOGE(ACLNN_ERR_INNER, "malloc failed for ComputeNodeInfo size %zu", bufferSize_);
+        }
+    }
+
+    static size_t CalculateSize(size_t capacity)
+    {
+        return sizeof(ComputeNodeInfo)
+            + sizeof(AnchorInstanceInfo) * capacity
+            + sizeof(CompileTimeTensorDesc) * capacity
+            + sizeof(RuntimeAttrsDef) + ATTR_CAPACITY;
+    }
+
+    size_t capacity_;
+    size_t bufferSize_;
+    void* data_;
+};
+
 class KernelContextHolder {
 public:
     KernelContextHolder()
@@ -87,10 +188,20 @@ public:
 
     size_t inputNum_{0};
     size_t outputNum_{0};
+
+    // Dynamic buffers for op args and compute node info
+    DynamicArray<AsyncAnyValue> opArgBuffer_;
+    ComputeNodeBuffer computeNodeBuffer_;
+
+    // Cached pointers for convenience (updated after resize)
     AsyncAnyValue *opInArg_{nullptr};
     void *attrDataStart_{nullptr};
-
     ComputeNodeInfo *computeNodeInfo_{nullptr};
+    AnchorInstanceInfo *anchorInfo_{nullptr};
+    AnchorInstanceInfo *outputAnchorInfo_{nullptr};
+    CompileTimeTensorDesc *compileDesc_{nullptr};
+    RuntimeAttrsDef *attrDef_{nullptr};
+
     KernelExtendInfo kernelExtendInfo_;
 
 private:
@@ -98,6 +209,7 @@ private:
     void BuildOpInOutArg();
 
     void UpdateAttrDefOffset(size_t inoutNum, size_t attrNum);
+    void UpdateCachedPointers();  // Update pointers after resize
 
     aclnnStatus UpdateInputArg(size_t idx, OpArg &arg);
     aclnnStatus UpdateInputArg(size_t idx, const aclTensor *tensor);
@@ -300,12 +412,6 @@ private:
 
     size_t irInputNum_{0};
     size_t irOutputNum_{0};
-    size_t computeNodeInfoSize_{0};
-
-    AnchorInstanceInfo *anchorInfo_{nullptr};
-    AnchorInstanceInfo *outputAnchorInfo_{nullptr};
-    CompileTimeTensorDesc *compileDesc_{nullptr};
-    RuntimeAttrsDef *attrDef_{nullptr};
     size_t attrNum_{0};
 };
 

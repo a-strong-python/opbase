@@ -1,12 +1,12 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
- * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OR ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
 
 #include "kernel_context_holder.h"
 #include "opdev/data_type_utils.h"
@@ -18,26 +18,27 @@ namespace op::internal {
 
 void KernelContextHolder::BuildComputeNodeInfo()
 {
-    computeNodeInfoSize_ = sizeof(ComputeNodeInfo)
-        + sizeof(AnchorInstanceInfo) * MAX_OP_ARG_NUM
-        + sizeof(CompileTimeTensorDesc) * MAX_OP_ARG_NUM
-        + sizeof(RuntimeAttrsDef) + ATTR_CAPACITY;
-    computeNodeInfo_ = static_cast<ComputeNodeInfo *>(malloc(computeNodeInfoSize_));
-    if (computeNodeInfo_ == nullptr) {
-        return;
-    }
-    (void)memset_s(computeNodeInfo_, computeNodeInfoSize_, 0, computeNodeInfoSize_);
-    anchorInfo_ = PtrCastTo<AnchorInstanceInfo>(&computeNodeInfo_->place_holder);
+    // ComputeNodeBuffer is already initialized in the member initializer
+    computeNodeInfo_ = computeNodeBuffer_.Info();
+    anchorInfo_ = computeNodeBuffer_.Anchors();
 }
 
 void KernelContextHolder::BuildOpInOutArg()
 {
-    size_t sz = sizeof(AsyncAnyValue) * MAX_OP_ARG_NUM;
-    opInArg_ = static_cast<AsyncAnyValue *>(malloc(sz));
-    if (opInArg_ == nullptr) {
-        return;
-    }
-    (void)memset_s(opInArg_, sz, 0, sz);
+    // DynamicArray is already initialized in the member initializer
+    opInArg_ = opArgBuffer_.Data();
+}
+
+void KernelContextHolder::UpdateCachedPointers()
+{
+    // Update all cached pointers after buffer resize
+    computeNodeInfo_ = computeNodeBuffer_.Info();
+    anchorInfo_ = computeNodeBuffer_.Anchors();
+    compileDesc_ = PtrCastTo<CompileTimeTensorDesc>(anchorInfo_ + irInputNum_);
+    attrDef_ = PtrCastTo<RuntimeAttrsDef>(PtrShift(compileDesc_, sizeof(CompileTimeTensorDesc) * (inputNum_ + outputNum_)));
+    attrDataStart_ = PtrCastTo<uint8_t>(attrDef_ + 1) + sizeof(size_t) * attrNum_;
+
+    opInArg_ = opArgBuffer_.Data();
 }
 
 void KernelContextHolder::UpdateKernelExtendInfo(const char *kernelType, const char *kernelName)
@@ -83,10 +84,16 @@ aclnnStatus KernelContextHolder::UpdateInputArg(size_t idx, const aclTensor *ten
         }
     }
 #endif
-    if (inputNum_ >= MAX_OP_ARG_NUM) {
-        OP_LOGE(ACLNN_ERR_INNER, "Too many input args, %zu", MAX_OP_ARG_NUM);
-        return ACLNN_ERR_INNER;
-    }
+
+    // Check if we need to resize
+    OP_CHECK(opArgBuffer_.Reserve(inputNum_ + 1) == ACLNN_SUCCESS,
+        OP_LOGE(ACLNN_ERR_INNER, "Failed to reserve opArgBuffer_"), return ACLNN_ERR_INNER);
+    OP_CHECK(computeNodeBuffer_.Reserve(inputNum_ + 1) == ACLNN_SUCCESS,
+        OP_LOGE(ACLNN_ERR_INNER, "Failed to reserve computeNodeBuffer_"), return ACLNN_ERR_INNER);
+
+    // Update cached pointers after potential resize
+    UpdateCachedPointers();
+
     anchorInfo_[idx].instance_start_ = inputNum_;
     anchorInfo_[idx].instantiation_num_ = 1;
     compileDesc_[inputNum_].data_type_ = tensor->GetDataType();
@@ -138,11 +145,17 @@ aclnnStatus KernelContextHolder::UpdateOutputArg(size_t idx, const aclTensor *te
         OP_LOGI("Update Output Arg Tensor List is Null [%zu]", idx);
         return ACLNN_SUCCESS;
     }
-    if (inputNum_ + outputNum_ >= MAX_OP_ARG_NUM) {
-        OP_LOGE(ACLNN_ERR_INNER, "Too many input/output args, allow:%zu. input: %zu, output: %zu",
-                MAX_OP_ARG_NUM, inputNum_, outputNum_);
-        return ACLNN_ERR_INNER;
-    }
+
+    // Check if we need to resize
+    size_t totalArgs = inputNum_ + outputNum_;
+    OP_CHECK(opArgBuffer_.Reserve(totalArgs + 1) == ACLNN_SUCCESS,
+        OP_LOGE(ACLNN_ERR_INNER, "Failed to reserve opArgBuffer_"), return ACLNN_ERR_INNER);
+    OP_CHECK(computeNodeBuffer_.Reserve(totalArgs + 1) == ACLNN_SUCCESS,
+        OP_LOGE(ACLNN_ERR_INNER, "Failed to reserve computeNodeBuffer_"), return ACLNN_ERR_INNER);
+
+    // Update cached pointers after potential resize
+    UpdateCachedPointers();
+
 #ifdef DEBUG
     OP_LOGD("Update Output Arg Tensor: [%zu]. %s", idx, tensor->ToString().GetString());
 #endif
@@ -250,8 +263,15 @@ void KernelContextHolder::FinalizeComputeNodeInfo(size_t attrNum)
 
 KernelContextHolder::~KernelContextHolder()
 {
-    FREE(computeNodeInfo_);
-    FREE(opInArg_);
+    // Dynamic buffers have RAII, no need to manually free
+    // Just nullify the cached pointers
+    opInArg_ = nullptr;
+    attrDataStart_ = nullptr;
+    computeNodeInfo_ = nullptr;
+    anchorInfo_ = nullptr;
+    outputAnchorInfo_ = nullptr;
+    compileDesc_ = nullptr;
+    attrDef_ = nullptr;
 }
 
 } // namespace op::internal

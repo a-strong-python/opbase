@@ -185,7 +185,6 @@ constexpr size_t MAX_TILING_DATA_SIZE = 800 * 1024; // max raw tiling data size
 
 constexpr size_t MAX_ATTR_STRING_SIZE = 1024; // max op attr string length
 constexpr size_t ATTR_CAPACITY = 32 * 1024;   // max total op attr data size in Bytes
-constexpr size_t MAX_OP_ARG_NUM = 1024;       // max op input/output arg count
 constexpr size_t MAX_OP_TYPE_COUNT = 512;     // max registed op type
 } // namespace op::internal
 

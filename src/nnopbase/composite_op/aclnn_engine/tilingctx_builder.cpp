@@ -1,12 +1,12 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
- * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OR ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
 
 #include <array>
 #include <cstdio>
@@ -45,14 +45,16 @@ constexpr size_t TILING_PLATFORM_IDX = 4;
 constexpr size_t TILING_FUNC_IDX = 3;
 constexpr size_t DETERMINISTIC_IDX = 2;
 
+void TilingCtxHolder::UpdateCachedPointers()
+{
+    // Update cached pointer after buffer resize
+    tilingCtx_ = tilingCtxBuffer_.Data();
+}
+
 void TilingCtxHolder::BuildTilingCtx()
 {
-    // +1 for compiled info struct
-    size_t tilingCtxSize = sizeof(AsyncAnyValue *) * (MAX_OP_ARG_NUM + TILING_INPUT_OTHER_NUM + tilingOutputNum_) +
-        sizeof(KernelRunContext);
-    tilingCtx_ = static_cast<KernelRunContext *>(malloc(tilingCtxSize));
-    OP_CHECK(tilingCtx_ != nullptr, OP_LOGE(ACLNN_ERR_INNER, "malloc failed. [%zu]", tilingCtxSize), return );
-    (void)memset_s(tilingCtx_, tilingCtxSize, 0, tilingCtxSize);
+    // KernelRunContextBuffer is already initialized in the member initializer
+    tilingCtx_ = tilingCtxBuffer_.Data();
     tilingCtx_->output_size = tilingOutputNum_;
 
     size_t tilingValueSize = sizeof(AsyncAnyValue) * tilingOutputNum_;
@@ -123,6 +125,13 @@ aclnnStatus TilingCtxHolder::UpdateTilingCtx(const KernelContextHolder *kernelCt
     tilingOutput_.inputNum_ = opInputNum;
     tilingOutput_.outputNum_ = opOutputNum;
 
+    // Check if we need to resize
+    OP_CHECK(tilingCtxBuffer_.Reserve(tilingInputNum + tilingOutputNum_) == ACLNN_SUCCESS,
+        OP_LOGE(ACLNN_ERR_INNER, "Failed to reserve tilingCtxBuffer_"), return ACLNN_ERR_INNER);
+
+    // Update cached pointer after potential resize
+    UpdateCachedPointers();
+
     tilingCtx_->input_size = tilingInputNum;
     for (size_t i = 0; i < tilingInputNum - TILING_INPUT_OTHER_NUM; i++) {
         tilingCtx_->values[i] = &kernelCtx->opInArg_[i];
@@ -175,6 +184,13 @@ aclnnStatus TilingCtxHolder::UpdateTilingCtx(const KernelContextHolder *kernelCt
     tilingOutput_.inputNum_ = opInputNum;
     tilingOutput_.outputNum_ = opOutputNum;
 
+    // Check if we need to resize
+    OP_CHECK(tilingCtxBuffer_.Reserve(tilingInputNum + tilingOutputNum_) == ACLNN_SUCCESS,
+        OP_LOGE(ACLNN_ERR_INNER, "Failed to reserve tilingCtxBuffer_"), return ACLNN_ERR_INNER);
+
+    // Update cached pointer after potential resize
+    UpdateCachedPointers();
+
     tilingCtx_->input_size = tilingInputNum;
     for (size_t i = 0; i < tilingInputNum - TILING_INPUT_OTHER_NUM; i++) {
         tilingCtx_->values[i] = &kernelCtx->opInArg_[i];
@@ -194,7 +210,8 @@ aclnnStatus TilingCtxHolder::UpdateTilingCtx(const KernelContextHolder *kernelCt
 
 TilingCtxHolder::~TilingCtxHolder()
 {
-    FREE(tilingCtx_);
+    // DynamicBuffer has RAII, just nullify cached pointers
+    tilingCtx_ = nullptr;
     FREE(tilingCtxValue_);
     delete (tilingData_->buffer_);
 }
