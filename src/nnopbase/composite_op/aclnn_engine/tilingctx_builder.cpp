@@ -48,7 +48,7 @@ constexpr size_t DETERMINISTIC_IDX = 2;
 void TilingCtxHolder::BuildTilingCtx()
 {
     // +1 for compiled info struct
-    size_t tilingCtxSize = sizeof(AsyncAnyValue *) * (MAX_OP_ARG_NUM + TILING_INPUT_OTHER_NUM + tilingOutputNum_) +
+    size_t tilingCtxSize = sizeof(AsyncAnyValue *) * (INITIAL_OP_ARG_NUM + TILING_INPUT_OTHER_NUM + tilingOutputNum_) +
         sizeof(KernelRunContext);
     tilingCtx_ = static_cast<KernelRunContext *>(malloc(tilingCtxSize));
     OP_CHECK(tilingCtx_ != nullptr, OP_LOGE(ACLNN_ERR_INNER, "malloc failed. [%zu]", tilingCtxSize), return );

@@ -18,7 +18,7 @@ constexpr size_t INFER_SHAPE_VALUES_OFFSET = 2;
 
 void InferShapeContextHolder::BuildInferShapeContext()
 {
-    auto ctxSize = sizeof(KernelRunContext) + sizeof(AsyncAnyValue *) * (MAX_OP_ARG_NUM + inferShapeValueNum_);
+    auto ctxSize = sizeof(KernelRunContext) + sizeof(AsyncAnyValue *) * (INITIAL_OP_ARG_NUM + inferShapeValueNum_);
     inferShapeCtx_ = static_cast<KernelRunContext *>(malloc(ctxSize));
     OP_CHECK(inferShapeCtx_ != nullptr, OP_LOGE(ACLNN_ERR_INNER, "malloc failed. %zu", ctxSize), return);
     size_t sz = sizeof(AsyncAnyValue) * inferShapeValueNum_;

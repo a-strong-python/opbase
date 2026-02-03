@@ -87,6 +87,7 @@ public:
 
     size_t inputNum_{0};
     size_t outputNum_{0};
+    size_t opArgCapacity_{0};  // Current capacity for opInArg_ array
     AsyncAnyValue *opInArg_{nullptr};
     void *attrDataStart_{nullptr};
 
@@ -96,6 +97,7 @@ public:
 private:
     void BuildComputeNodeInfo();
     void BuildOpInOutArg();
+    aclnnStatus ResizeOpInArg(size_t requiredCapacity);  // Resize opInArg_ array to required capacity
 
     void UpdateAttrDefOffset(size_t inoutNum, size_t attrNum);
 

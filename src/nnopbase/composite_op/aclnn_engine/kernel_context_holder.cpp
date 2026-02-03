@@ -19,8 +19,8 @@ namespace op::internal {
 void KernelContextHolder::BuildComputeNodeInfo()
 {
     computeNodeInfoSize_ = sizeof(ComputeNodeInfo)
-        + sizeof(AnchorInstanceInfo) * MAX_OP_ARG_NUM
-        + sizeof(CompileTimeTensorDesc) * MAX_OP_ARG_NUM
+        + sizeof(AnchorInstanceInfo) * INITIAL_OP_ARG_NUM
+        + sizeof(CompileTimeTensorDesc) * INITIAL_OP_ARG_NUM
         + sizeof(RuntimeAttrsDef) + ATTR_CAPACITY;
     computeNodeInfo_ = static_cast<ComputeNodeInfo *>(malloc(computeNodeInfoSize_));
     if (computeNodeInfo_ == nullptr) {
@@ -32,12 +32,35 @@ void KernelContextHolder::BuildComputeNodeInfo()
 
 void KernelContextHolder::BuildOpInOutArg()
 {
-    size_t sz = sizeof(AsyncAnyValue) * MAX_OP_ARG_NUM;
+    opArgCapacity_ = INITIAL_OP_ARG_NUM;
+    size_t sz = sizeof(AsyncAnyValue) * opArgCapacity_;
     opInArg_ = static_cast<AsyncAnyValue *>(malloc(sz));
     if (opInArg_ == nullptr) {
         return;
     }
     (void)memset_s(opInArg_, sz, 0, sz);
+}
+
+aclnnStatus KernelContextHolder::ResizeOpInArg(size_t requiredCapacity)
+{
+    if (requiredCapacity <= opArgCapacity_) {
+        return ACLNN_SUCCESS;
+    }
+
+    size_t newCapacity = CalculateNextCapacity(opArgCapacity_, requiredCapacity);
+    size_t newSize = sizeof(AsyncAnyValue) * newCapacity;
+    AsyncAnyValue *newArg = static_cast<AsyncAnyValue *>(realloc(opInArg_, newSize));
+    OP_CHECK(newArg != nullptr, OP_LOGE(ACLNN_ERR_INNER, "failed to realloc opInArg to size %zu", newCapacity),
+        return ACLNN_ERR_INNER);
+
+    // Initialize newly allocated memory
+    size_t oldSize = sizeof(AsyncAnyValue) * opArgCapacity_;
+    (void)memset_s(static_cast<uint8_t *>(newArg) + oldSize, newSize - oldSize, 0, newSize - oldSize);
+
+    opInArg_ = newArg;
+    opArgCapacity_ = newCapacity;
+    OP_LOGI("Successfully expanded opInArg capacity to %zu", newCapacity);
+    return ACLNN_SUCCESS;
 }
 
 void KernelContextHolder::UpdateKernelExtendInfo(const char *kernelType, const char *kernelName)
@@ -83,10 +106,10 @@ aclnnStatus KernelContextHolder::UpdateInputArg(size_t idx, const aclTensor *ten
         }
     }
 #endif
-    if (inputNum_ >= MAX_OP_ARG_NUM) {
-        OP_LOGE(ACLNN_ERR_INNER, "Too many input args, %zu", MAX_OP_ARG_NUM);
-        return ACLNN_ERR_INNER;
-    }
+    // Auto-expand capacity if needed (similar to std::vector)
+    OP_CHECK(ResizeOpInArg(inputNum_ + 1) == ACLNN_SUCCESS,
+        OP_LOGE(ACLNN_ERR_INNER, "failed to resize opInArg for input %zu", inputNum_),
+        return ACLNN_ERR_INNER);
     anchorInfo_[idx].instance_start_ = inputNum_;
     anchorInfo_[idx].instantiation_num_ = 1;
     compileDesc_[inputNum_].data_type_ = tensor->GetDataType();
@@ -138,11 +161,11 @@ aclnnStatus KernelContextHolder::UpdateOutputArg(size_t idx, const aclTensor *te
         OP_LOGI("Update Output Arg Tensor List is Null [%zu]", idx);
         return ACLNN_SUCCESS;
     }
-    if (inputNum_ + outputNum_ >= MAX_OP_ARG_NUM) {
-        OP_LOGE(ACLNN_ERR_INNER, "Too many input/output args, allow:%zu. input: %zu, output: %zu",
-                MAX_OP_ARG_NUM, inputNum_, outputNum_);
-        return ACLNN_ERR_INNER;
-    }
+    // Auto-expand capacity if needed (similar to std::vector)
+    OP_CHECK(ResizeOpInArg(inputNum_ + outputNum_ + 1) == ACLNN_SUCCESS,
+        OP_LOGE(ACLNN_ERR_INNER, "failed to resize opInArg for output %zu, inputNum: %zu, outputNum: %zu",
+                outputNum_, inputNum_, outputNum_),
+        return ACLNN_ERR_INNER);
 #ifdef DEBUG
     OP_LOGD("Update Output Arg Tensor: [%zu]. %s", idx, tensor->ToString().GetString());
 #endif
