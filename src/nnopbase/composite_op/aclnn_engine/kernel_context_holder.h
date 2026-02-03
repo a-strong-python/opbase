@@ -21,6 +21,7 @@
 #include "op_ctx_def.h"
 #include "opdev/op_errno.h"
 #include "opdev/op_dfx.h"
+#include "dynamic_buffer.h"
 
 namespace op::internal {
 class KernelContextHolder {
@@ -87,10 +88,20 @@ public:
 
     size_t inputNum_{0};
     size_t outputNum_{0};
+
+    // Dynamic buffers for op args and compute node info
+    DynamicBuffer opArgBuffer_{sizeof(AsyncAnyValue)};
+    ComputeNodeBuffer computeNodeBuffer_;
+
+    // Cached pointers for convenience (updated after resize)
     AsyncAnyValue *opInArg_{nullptr};
     void *attrDataStart_{nullptr};
-
     ComputeNodeInfo *computeNodeInfo_{nullptr};
+    AnchorInstanceInfo *anchorInfo_{nullptr};
+    AnchorInstanceInfo *outputAnchorInfo_{nullptr};
+    CompileTimeTensorDesc *compileDesc_{nullptr};
+    RuntimeAttrsDef *attrDef_{nullptr};
+
     KernelExtendInfo kernelExtendInfo_;
 
 private:
@@ -98,6 +109,7 @@ private:
     void BuildOpInOutArg();
 
     void UpdateAttrDefOffset(size_t inoutNum, size_t attrNum);
+    void UpdateCachedPointers();  // Update pointers after resize
 
     aclnnStatus UpdateInputArg(size_t idx, OpArg &arg);
     aclnnStatus UpdateInputArg(size_t idx, const aclTensor *tensor);
@@ -300,12 +312,6 @@ private:
 
     size_t irInputNum_{0};
     size_t irOutputNum_{0};
-    size_t computeNodeInfoSize_{0};
-
-    AnchorInstanceInfo *anchorInfo_{nullptr};
-    AnchorInstanceInfo *outputAnchorInfo_{nullptr};
-    CompileTimeTensorDesc *compileDesc_{nullptr};
-    RuntimeAttrsDef *attrDef_{nullptr};
     size_t attrNum_{0};
 };
 

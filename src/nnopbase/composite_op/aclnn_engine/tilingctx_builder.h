@@ -26,6 +26,7 @@
 #include "kernel_context_holder.h"
 #include "tiling_parse_ctx_holder.h"
 #include "op_dfx_internal.h"
+#include "dynamic_buffer.h"
 
 namespace op {
 namespace internal {
@@ -195,12 +196,19 @@ private:
 
     void BuildTilingCtx();
 
-private:
     constexpr static size_t tilingOutputNum_ = kOutputNum;
+
+    // Dynamic buffer for KernelRunContext
+    KernelRunContextBuffer tilingCtxBuffer_;
+
+    // Cached pointers for convenience
     KernelRunContext *tilingCtx_{nullptr};
     AsyncAnyValue *tilingCtxValue_{nullptr};
+
     AsyncAnyValue platformInfoValue_;
     std::unique_ptr<uint8_t[]> workspaceSizeVec_;
+
+    void UpdateCachedPointers();  // Update pointers after resize
 };
 
 } //namespace internal
