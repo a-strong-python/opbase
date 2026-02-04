@@ -18,9 +18,12 @@ namespace op::internal {
 
 void KernelContextHolder::BuildComputeNodeInfo()
 {
+    // Use initial capacity instead of MAX_OP_ARG_NUM for dynamic growth
+    size_t initialCapacity = std::max(MAX_OP_ARG_INIT_CAPACITY, static_cast<size_t>(64));
+    computeNodeCapacity_ = initialCapacity;
     computeNodeInfoSize_ = sizeof(ComputeNodeInfo)
-        + sizeof(AnchorInstanceInfo) * MAX_OP_ARG_NUM
-        + sizeof(CompileTimeTensorDesc) * MAX_OP_ARG_NUM
+        + sizeof(AnchorInstanceInfo) * computeNodeCapacity_
+        + sizeof(CompileTimeTensorDesc) * computeNodeCapacity_
         + sizeof(RuntimeAttrsDef) + ATTR_CAPACITY;
     computeNodeInfo_ = static_cast<ComputeNodeInfo *>(malloc(computeNodeInfoSize_));
     if (computeNodeInfo_ == nullptr) {
@@ -32,7 +35,9 @@ void KernelContextHolder::BuildComputeNodeInfo()
 
 void KernelContextHolder::BuildOpInOutArg()
 {
-    size_t sz = sizeof(AsyncAnyValue) * MAX_OP_ARG_NUM;
+    // Use initial capacity instead of MAX_OP_ARG_NUM for dynamic growth
+    opArgCapacity_ = std::max(MAX_OP_ARG_INIT_CAPACITY, static_cast<size_t>(64));
+    size_t sz = sizeof(AsyncAnyValue) * opArgCapacity_;
     opInArg_ = static_cast<AsyncAnyValue *>(malloc(sz));
     if (opInArg_ == nullptr) {
         return;
@@ -83,9 +88,13 @@ aclnnStatus KernelContextHolder::UpdateInputArg(size_t idx, const aclTensor *ten
         }
     }
 #endif
-    if (inputNum_ >= MAX_OP_ARG_NUM) {
-        OP_LOGE(ACLNN_ERR_INNER, "Too many input args, %zu", MAX_OP_ARG_NUM);
-        return ACLNN_ERR_INNER;
+    if (inputNum_ >= opArgCapacity_) {
+        // Dynamic capacity expansion instead of returning error
+        aclnnStatus ret = EnsureOpArgCapacity(inputNum_ + 1);
+        if (ret != ACLNN_SUCCESS) {
+            OP_LOGE(ACLNN_ERR_INNER, "Failed to expand opArg capacity for input arg %zu", inputNum_);
+            return ret;
+        }
     }
     anchorInfo_[idx].instance_start_ = inputNum_;
     anchorInfo_[idx].instantiation_num_ = 1;
@@ -138,10 +147,14 @@ aclnnStatus KernelContextHolder::UpdateOutputArg(size_t idx, const aclTensor *te
         OP_LOGI("Update Output Arg Tensor List is Null [%zu]", idx);
         return ACLNN_SUCCESS;
     }
-    if (inputNum_ + outputNum_ >= MAX_OP_ARG_NUM) {
-        OP_LOGE(ACLNN_ERR_INNER, "Too many input/output args, allow:%zu. input: %zu, output: %zu",
-                MAX_OP_ARG_NUM, inputNum_, outputNum_);
-        return ACLNN_ERR_INNER;
+    if (inputNum_ + outputNum_ >= opArgCapacity_) {
+        // Dynamic capacity expansion instead of returning error
+        aclnnStatus ret = EnsureOpArgCapacity(inputNum_ + outputNum_ + 1);
+        if (ret != ACLNN_SUCCESS) {
+            OP_LOGE(ACLNN_ERR_INNER, "Failed to expand opArg capacity for output arg %zu, total %zu",
+                    outputNum_, inputNum_ + outputNum_);
+            return ret;
+        }
     }
 #ifdef DEBUG
     OP_LOGD("Update Output Arg Tensor: [%zu]. %s", idx, tensor->ToString().GetString());
@@ -246,6 +259,77 @@ void KernelContextHolder::FinalizeComputeNodeInfo(size_t attrNum)
     computeNodeInfo_->outputs_num_ = outputNum_;
     attrNum_ = attrNum;
     UpdateAttrDefOffset(inputNum_ + outputNum_, attrNum_);
+}
+
+aclnnStatus KernelContextHolder::EnsureOpArgCapacity(size_t requiredSize)
+{
+    if (opArgCapacity_ >= requiredSize) {
+        return ACLNN_SUCCESS;
+    }
+
+    // Calculate new capacity following std::vector growth strategy (double when needed)
+    size_t newCapacity = DynamicOpArgCapacity::CalculateNextCapacity(opArgCapacity_, requiredSize);
+    size_t sz = sizeof(AsyncAnyValue) * newCapacity;
+    AsyncAnyValue *newOpInArg = static_cast<AsyncAnyValue *>(realloc(opInArg_, sz));
+    if (newOpInArg == nullptr) {
+        OP_LOGE(ACLNN_ERR_INNER, "Failed to reallocate opInArg_ to capacity %zu", newCapacity);
+        return ACLNN_ERR_INNER;
+    }
+
+    // Initialize newly allocated memory
+    if (newCapacity > opArgCapacity_) {
+        size_t oldSize = sizeof(AsyncAnyValue) * opArgCapacity_;
+        size_t newSize = sz - oldSize;
+        (void)memset_s(reinterpret_cast<uint8_t *>(newOpInArg) + oldSize, newSize, 0, newSize);
+    }
+
+    opInArg_ = newOpInArg;
+    opArgCapacity_ = newCapacity;
+    OP_LOGI("OpInArg capacity expanded to %zu", opArgCapacity_);
+    return ACLNN_SUCCESS;
+}
+
+aclnnStatus KernelContextHolder::EnsureComputeNodeCapacity(size_t irInputNum, size_t inoutNum, size_t attrNum)
+{
+    size_t requiredCapacity = std::max({irInputNum, inoutNum});
+    if (computeNodeCapacity_ >= requiredCapacity) {
+        return ACLNN_SUCCESS;
+    }
+
+    // Calculate new capacity following std::vector growth strategy
+    size_t newCapacity = DynamicOpArgCapacity::CalculateNextCapacity(computeNodeCapacity_, requiredCapacity);
+
+    // Calculate new size
+    size_t newNodeSize = sizeof(ComputeNodeInfo)
+        + sizeof(AnchorInstanceInfo) * newCapacity
+        + sizeof(CompileTimeTensorDesc) * newCapacity
+        + sizeof(RuntimeAttrsDef) + ATTR_CAPACITY;
+
+    // Reallocate computeNodeInfo
+    ComputeNodeInfo *newComputeNodeInfo = static_cast<ComputeNodeInfo *>(realloc(computeNodeInfo_, newNodeSize));
+    if (newComputeNodeInfo == nullptr) {
+        OP_LOGE(ACLNN_ERR_INNER, "Failed to reallocate computeNodeInfo_ to capacity %zu", newCapacity);
+        return ACLNN_ERR_INNER;
+    }
+
+    // Initialize newly allocated memory
+    if (newCapacity > computeNodeCapacity_) {
+        size_t oldSize = computeNodeInfoSize_;
+        size_t newSize = newNodeSize - oldSize;
+        (void)memset_s(reinterpret_cast<uint8_t *>(newComputeNodeInfo) + oldSize, newSize, 0, newSize);
+    }
+
+    computeNodeInfo_ = newComputeNodeInfo;
+    computeNodeInfoSize_ = newNodeSize;
+    computeNodeCapacity_ = newCapacity;
+
+    // Update pointers after reallocation
+    anchorInfo_ = PtrCastTo<AnchorInstanceInfo>(&computeNodeInfo_->place_holder);
+    UpdateCompileDescOffset(irInputNum);
+    UpdateAttrDefOffset(inputNum_ + outputNum_, attrNum);
+
+    OP_LOGI("ComputeNodeInfo capacity expanded to %zu", computeNodeCapacity_);
+    return ACLNN_SUCCESS;
 }
 
 KernelContextHolder::~KernelContextHolder()

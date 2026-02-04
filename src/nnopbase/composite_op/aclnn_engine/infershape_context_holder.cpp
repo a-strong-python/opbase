@@ -18,17 +18,29 @@ constexpr size_t INFER_SHAPE_VALUES_OFFSET = 2;
 
 void InferShapeContextHolder::BuildInferShapeContext()
 {
-    auto ctxSize = sizeof(KernelRunContext) + sizeof(AsyncAnyValue *) * (MAX_OP_ARG_NUM + inferShapeValueNum_);
+    // Use initial capacity instead of MAX_OP_ARG_NUM for dynamic growth
+    inferShapeCtxArgCapacity_ = std::max(MAX_OP_ARG_INIT_CAPACITY, static_cast<size_t>(64));
+    auto ctxSize = sizeof(KernelRunContext) + sizeof(AsyncAnyValue *) * (inferShapeCtxArgCapacity_ + inferShapeValueNum_);
     inferShapeCtx_ = static_cast<KernelRunContext *>(malloc(ctxSize));
     OP_CHECK(inferShapeCtx_ != nullptr, OP_LOGE(ACLNN_ERR_INNER, "malloc failed. %zu", ctxSize), return);
+    (void)memset_s(inferShapeCtx_, ctxSize, 0, ctxSize);
     size_t sz = sizeof(AsyncAnyValue) * inferShapeValueNum_;
     inferShapeValues_ = static_cast<AsyncAnyValue *>(malloc(sz));
     OP_CHECK(inferShapeValues_ != nullptr, OP_LOGE(ACLNN_ERR_INNER, "malloc failed. %zu", sz), return);
+    (void)memset_s(inferShapeValues_, sz, 0, sz);
 }
 
 aclnnStatus InferShapeContextHolder::UpdateInferShapeContext(const KernelContextHolder *kernelCtx) const
 {
     CHECK_COND(kernelCtx != nullptr, ACLNN_ERR_RUNTIME_ERROR, "kernelCtx is NULL");
+
+    // Ensure capacity before updating (cast away const for internal capacity management)
+    auto *mutableThis = const_cast<InferShapeContextHolder *>(this);
+    size_t requiredSize = kernelCtx->inputNum_ + inferShapeValueNum_;
+    aclnnStatus ret = mutableThis->EnsureInferShapeCtxCapacity(requiredSize);
+    OP_CHECK(ret == ACLNN_SUCCESS,
+             OP_LOGE(ACLNN_ERR_INNER, "Failed to ensure inferShapeCtx capacity for %zu args", requiredSize),
+             return ret);
 
     inferShapeCtx_->compute_node_info = kernelCtx->computeNodeInfo_;
     inferShapeCtx_->kernel_extend_info = &kernelCtx->kernelExtendInfo_;
@@ -46,6 +58,35 @@ aclnnStatus InferShapeContextHolder::UpdateInferShapeContext(const KernelContext
     for (size_t i = 0; i < kernelCtx->outputNum_; ++i) {
         inferShapeCtx_->values[i + inferShapeCtx_->input_size] = kernelCtx->opInArg_ + kernelCtx->inputNum_ + i;
     }
+    return ACLNN_SUCCESS;
+}
+
+aclnnStatus InferShapeContextHolder::EnsureInferShapeCtxCapacity(size_t requiredSize)
+{
+    if (inferShapeCtxArgCapacity_ >= requiredSize) {
+        return ACLNN_SUCCESS;
+    }
+
+    // Calculate new capacity following std::vector growth strategy
+    size_t newCapacity = DynamicOpArgCapacity::CalculateNextCapacity(inferShapeCtxArgCapacity_, requiredSize);
+    size_t newCtxSize = sizeof(KernelRunContext) + sizeof(AsyncAnyValue *) * (newCapacity + inferShapeValueNum_);
+
+    // Reallocate inferShapeCtx
+    KernelRunContext *newInferShapeCtx = static_cast<KernelRunContext *>(realloc(inferShapeCtx_, newCtxSize));
+    OP_CHECK(newInferShapeCtx != nullptr,
+             OP_LOGE(ACLNN_ERR_INNER, "Failed to reallocate inferShapeCtx_ to capacity %zu", newCapacity),
+             return ACLNN_ERR_INNER);
+
+    // Initialize newly allocated memory
+    if (newCapacity > inferShapeCtxArgCapacity_) {
+        size_t oldSize = sizeof(KernelRunContext) + sizeof(AsyncAnyValue *) * (inferShapeCtxArgCapacity_ + inferShapeValueNum_);
+        size_t newSize = newCtxSize - oldSize;
+        (void)memset_s(reinterpret_cast<uint8_t *>(newInferShapeCtx) + oldSize, newSize, 0, newSize);
+    }
+
+    inferShapeCtx_ = newInferShapeCtx;
+    inferShapeCtxArgCapacity_ = newCapacity;
+    OP_LOGI("InferShapeCtx arg capacity expanded to %zu", inferShapeCtxArgCapacity_);
     return ACLNN_SUCCESS;
 }
 

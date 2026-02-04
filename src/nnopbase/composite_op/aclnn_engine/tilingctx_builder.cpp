@@ -47,8 +47,9 @@ constexpr size_t DETERMINISTIC_IDX = 2;
 
 void TilingCtxHolder::BuildTilingCtx()
 {
-    // +1 for compiled info struct
-    size_t tilingCtxSize = sizeof(AsyncAnyValue *) * (MAX_OP_ARG_NUM + TILING_INPUT_OTHER_NUM + tilingOutputNum_) +
+    // Use initial capacity instead of MAX_OP_ARG_NUM for dynamic growth
+    tilingCtxArgCapacity_ = std::max(MAX_OP_ARG_INIT_CAPACITY, static_cast<size_t>(64));
+    size_t tilingCtxSize = sizeof(AsyncAnyValue *) * (tilingCtxArgCapacity_ + TILING_INPUT_OTHER_NUM + tilingOutputNum_) +
         sizeof(KernelRunContext);
     tilingCtx_ = static_cast<KernelRunContext *>(malloc(tilingCtxSize));
     OP_CHECK(tilingCtx_ != nullptr, OP_LOGE(ACLNN_ERR_INNER, "malloc failed. [%zu]", tilingCtxSize), return );
@@ -120,6 +121,13 @@ aclnnStatus TilingCtxHolder::UpdateTilingCtx(const KernelContextHolder *kernelCt
     size_t opOutputNum = kernelCtx->outputNum_;
     // + 5 for tiling compile info parsed struct,platform,tilingfunc,deterministic,deterministicLevel
     size_t tilingInputNum = opInputNum + opOutputNum + TILING_INPUT_OTHER_NUM;
+
+    // Ensure capacity before updating
+    aclnnStatus ret = EnsureTilingCtxCapacity(tilingInputNum);
+    OP_CHECK(ret == ACLNN_SUCCESS,
+             OP_LOGE(ACLNN_ERR_INNER, "Failed to ensure tilingCtx capacity for %zu args", tilingInputNum),
+             return ret);
+
     tilingOutput_.inputNum_ = opInputNum;
     tilingOutput_.outputNum_ = opOutputNum;
 
@@ -172,6 +180,13 @@ aclnnStatus TilingCtxHolder::UpdateTilingCtx(const KernelContextHolder *kernelCt
     size_t opOutputNum = kernelCtx->outputNum_;
     // + 4 for tiling compile info parsed struct,platform,tilingfunc,deterministic
     size_t tilingInputNum = opInputNum + opOutputNum + TILING_INPUT_OTHER_NUM;
+
+    // Ensure capacity before updating
+    aclnnStatus ret = EnsureTilingCtxCapacity(tilingInputNum);
+    OP_CHECK(ret == ACLNN_SUCCESS,
+             OP_LOGE(ACLNN_ERR_INNER, "Failed to ensure tilingCtx capacity for %zu args", tilingInputNum),
+             return ret);
+
     tilingOutput_.inputNum_ = opInputNum;
     tilingOutput_.outputNum_ = opOutputNum;
 
@@ -189,6 +204,37 @@ aclnnStatus TilingCtxHolder::UpdateTilingCtx(const KernelContextHolder *kernelCt
         tilingCtx_->values[tilingInputNum + i] = &tilingCtxValue_[i];
     }
     tilingCtx_->output_start = tilingCtx_->values + tilingCtx_->input_size;
+    return ACLNN_SUCCESS;
+}
+
+aclnnStatus TilingCtxHolder::EnsureTilingCtxCapacity(size_t requiredSize)
+{
+    if (tilingCtxArgCapacity_ >= requiredSize) {
+        return ACLNN_SUCCESS;
+    }
+
+    // Calculate new capacity following std::vector growth strategy
+    size_t newCapacity = DynamicOpArgCapacity::CalculateNextCapacity(tilingCtxArgCapacity_, requiredSize);
+    size_t newTilingCtxSize = sizeof(AsyncAnyValue *) * (newCapacity + TILING_INPUT_OTHER_NUM + tilingOutputNum_) +
+        sizeof(KernelRunContext);
+
+    // Reallocate tilingCtx
+    KernelRunContext *newTilingCtx = static_cast<KernelRunContext *>(realloc(tilingCtx_, newTilingCtxSize));
+    OP_CHECK(newTilingCtx != nullptr,
+             OP_LOGE(ACLNN_ERR_INNER, "Failed to reallocate tilingCtx_ to capacity %zu", newCapacity),
+             return ACLNN_ERR_INNER);
+
+    // Initialize newly allocated memory
+    if (newCapacity > tilingCtxArgCapacity_) {
+        size_t oldSize = sizeof(AsyncAnyValue *) * (tilingCtxArgCapacity_ + TILING_INPUT_OTHER_NUM + tilingOutputNum_) +
+            sizeof(KernelRunContext);
+        size_t newSize = newTilingCtxSize - oldSize;
+        (void)memset_s(reinterpret_cast<uint8_t *>(newTilingCtx) + oldSize, newSize, 0, newSize);
+    }
+
+    tilingCtx_ = newTilingCtx;
+    tilingCtxArgCapacity_ = newCapacity;
+    OP_LOGI("TilingCtx arg capacity expanded to %zu", tilingCtxArgCapacity_);
     return ACLNN_SUCCESS;
 }
 

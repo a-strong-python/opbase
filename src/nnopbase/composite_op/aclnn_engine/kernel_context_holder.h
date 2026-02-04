@@ -93,9 +93,17 @@ public:
     ComputeNodeInfo *computeNodeInfo_{nullptr};
     KernelExtendInfo kernelExtendInfo_;
 
+    // Dynamic capacity management
+    size_t opArgCapacity_{0};           // Current capacity for opInArg_
+    size_t computeNodeCapacity_{0};     // Current capacity for computeNodeInfo_
+
 private:
     void BuildComputeNodeInfo();
     void BuildOpInOutArg();
+
+    // Dynamic capacity management methods
+    aclnnStatus EnsureOpArgCapacity(size_t requiredSize);
+    aclnnStatus EnsureComputeNodeCapacity(size_t irInputNum, size_t inoutNum, size_t attrNum);
 
     void UpdateAttrDefOffset(size_t inoutNum, size_t attrNum);
 
