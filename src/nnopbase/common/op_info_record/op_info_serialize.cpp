@@ -19,6 +19,9 @@
 
 #include "tiling_context_to_json.h"
 #include "ini_parse.h"
+#include <stdlib.h>
+#include <string.h>
+#include <vector>
 
 namespace aclnnOpInfoRecord {
 enum class OpInfoType {
@@ -28,6 +31,7 @@ enum class OpInfoType {
 };
 
 namespace {
+int g_opTypeBlackListEnvInit = 0;
 std::mutex g_opInfoStatisticsLck;
 std::set<nlohmann::json> g_opInfoStatistics;
 std::set<nlohmann::json> g_opInfoStatisticsDebug;
@@ -74,6 +78,52 @@ std::set<std::string> g_opTypeBlackList = {
 };
 
 constexpr int JSON_INDENT = 2;
+
+void OpTypeGetOpList(char *env, std::set<std::string> &list)
+{
+    if (!env) {
+        return;
+    }
+    char *next = env;
+    char *cur = env;
+    do {
+        char buf[256] = {0};
+        next = strstr(cur, ":");
+        if (next) {
+            strncpy(buf, cur, next - cur);
+            cur = next + 1;
+        } else {
+            strcpy(buf, cur);
+        }
+        std::string op(buf);
+        list.emplace(op);
+    } while(next);
+}
+
+void OpTypeBlackListEnvInit(void)
+{
+    if (g_opTypeBlackListEnvInit) {
+        return;
+    }
+    char *addBlack = getenv("SC_BLOCK_OP");
+    char *delBlack = getenv("SC_ALLOW_OP");
+    std::set<std::string> addList;
+    std::set<std::string> delList;
+    OpTypeGetOpList(addBlack, addList);
+    OpTypeGetOpList(delBlack, delList);
+    for (auto op : addList) {
+        OP_LOGW("Add Block op : %s!", op.c_str());
+        g_opTypeBlackList.emplace(op);
+    }
+    for (auto op : delList) {
+        OP_LOGW("Add allow op : %s!", op.c_str());
+        g_opTypeBlackList.erase(op);
+    }
+    for (auto op : g_opTypeBlackList) {
+        OP_LOGW("Final Block op : %s", op.c_str());
+    }
+    g_opTypeBlackListEnvInit = 1;
+}
 
 int32_t ReadJsonInfo(const std::string &binaryInfoPath, nlohmann::json &binaryInfoConfig)
 {
@@ -191,6 +241,7 @@ void AddJsonToOpInfoCompile(const nlohmann::json &opJson)
 
 void AddJsonToOpInfo(const nlohmann::json &opJson)
 {
+    OpTypeBlackListEnvInit();
     if (g_opTypeWhiteList.find(opJson["op_type"]) == g_opTypeWhiteList.cend()) {
         OP_LOGD("TilingContextToJson node type[%s] not in white list!",
             opJson["op_type"].get<std::string>().c_str());
