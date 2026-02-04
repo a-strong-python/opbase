@@ -185,8 +185,43 @@ constexpr size_t MAX_TILING_DATA_SIZE = 800 * 1024; // max raw tiling data size
 
 constexpr size_t MAX_ATTR_STRING_SIZE = 1024; // max op attr string length
 constexpr size_t ATTR_CAPACITY = 32 * 1024;   // max total op attr data size in Bytes
-constexpr size_t MAX_OP_ARG_NUM = 1024;       // max op input/output arg count
-constexpr size_t MAX_OP_TYPE_COUNT = 512;     // max registed op type
+
+// Dynamic capacity management for op args (like std::vector)
+constexpr size_t MAX_OP_ARG_NUM = 1024;        // deprecated: max op input/output arg count (kept for compatibility)
+constexpr size_t MAX_OP_ARG_INIT_CAPACITY = 8; // initial capacity for dynamic op args
+constexpr size_t MAX_OP_TYPE_COUNT = 512;      // max registed op type
+
+// Helper class for dynamic capacity management (similar to std::vector growth strategy)
+class DynamicOpArgCapacity {
+public:
+    static constexpr size_t MIN_CAPACITY = 64;
+    static constexpr size_t GROWTH_FACTOR = 2;  // Double the capacity when needed (like std::vector)
+
+    // Calculate next capacity (following std::vector growth strategy)
+    static constexpr size_t CalculateNextCapacity(size_t currentCapacity, size_t requiredSize)
+    {
+        if (currentCapacity == 0) {
+            return std::max(MIN_CAPACITY, requiredSize);
+        }
+        size_t newCapacity = currentCapacity;
+        while (newCapacity < requiredSize) {
+            newCapacity *= GROWTH_FACTOR;
+        }
+        return newCapacity;
+    }
+
+    // Calculate aligned capacity for memory efficiency
+    static constexpr size_t CalculateAlignedCapacity(size_t requiredSize)
+    {
+        // Align to power of 2 for better memory allocation efficiency
+        size_t capacity = MIN_CAPACITY;
+        while (capacity < requiredSize) {
+            capacity *= GROWTH_FACTOR;
+        }
+        return capacity;
+    }
+};
+
 } // namespace op::internal
 
 #endif

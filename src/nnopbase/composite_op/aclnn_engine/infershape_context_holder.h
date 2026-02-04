@@ -43,6 +43,10 @@ private:
     AsyncAnyValue *inferShapeValues_{nullptr};
 
     constexpr static size_t inferShapeValueNum_ = 2;
+    size_t inferShapeCtxArgCapacity_{0};  // Current capacity for inferShapeCtx args
+
+    // Dynamic capacity management
+    aclnnStatus EnsureInferShapeCtxCapacity(size_t requiredSize);
 };
 
 }
