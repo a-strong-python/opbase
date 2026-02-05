@@ -1033,6 +1033,10 @@ NnopbaseUChar *NnopbaseExecutorGenAttrsKey(NnopbaseAttrs *attrs, NnopbaseUChar *
     for (size_t j = 0; j < attrs->num; j++) {
         // 传入时已校验 attrs[j].addr.addr 不为空
         if (!attrs->attrs[j].addr.isVector) {
+            if (attrs->attrs[j].dtype == NnopbaseAttrDtype::kNnopbaseString && attrs->attrs[j].addr.size == 1U) {
+                OP_LOGW("For Attr %zu, this is a string type and actual value is empty, skip concating verKey.", j);
+                continue;
+            }
             addr = op::internal::PtrCastTo<NnopbaseUChar>(attrs->attrs[j].addr.addr);
             length = attrs->attrs[j].addr.size;
             verKey = NnopbaseExecutor8ByteCopy(length, verKey, addr);

@@ -93,6 +93,19 @@ struct NnopbaseDfxInfo{
     bool isTimeStampEnable = false;
 };
 
+struct StaticKernelJsonRunInfo {
+    uint32_t aicpuBlockDim = 0U;
+    uint32_t blockDim = 0U;
+    uint32_t localMemorySize = 0U;
+    uint32_t scheduleMode = 0U;
+    uint32_t tilingCond = 0U;
+    uint64_t tilingKey = 0U;
+    bool clearAtomic = false;
+    size_t workspaceSizesNum = 0U;
+    std::vector<size_t> workspaceSizes;
+    std::vector<NnopbaseUChar> tilingData;
+};
+
 typedef struct {
     std::vector<std::string> keys; // "simplifiedKey"
     std::string kernelName;
@@ -112,6 +125,7 @@ typedef struct {
     NnopbaseDfxInfo dfxInfo;
     size_t debugBufSize = 0U;
     NnopbaseTaskRation taskRation = kRationEnd;
+    StaticKernelJsonRunInfo runInfo;
 } NnopbaseJsonInfo;
 
 struct NnopbaseInitValueInfo {
@@ -185,6 +199,7 @@ typedef struct {
     NnopbaseTaskRation taskRation = kRationEnd;
     std::vector<NnopbaseInitValueInfo> initValues;
     std::shared_ptr<MemsetOpInfo> memsetInfo = nullptr;
+    std::shared_ptr<StaticKernelJsonRunInfo> runInfoPtr = nullptr;
 } NnopbaseBinInfo;
 
 aclnnStatus NnopbaseMC2DynamicKernelRegister(const bool useCoreTypeMagic, NnopbaseBinInfo *binInfo);

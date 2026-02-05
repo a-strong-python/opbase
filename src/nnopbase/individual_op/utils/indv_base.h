@@ -105,6 +105,7 @@ typedef struct {
     uint32_t scheMode = 0U;
     uint32_t aicpuBlockDim = 0U;
     uint32_t dynUbufSize = 0U;
+    std::vector<uint8_t> staticTilingData;
 } NnopbaseTilingInfo;
 
 typedef struct {

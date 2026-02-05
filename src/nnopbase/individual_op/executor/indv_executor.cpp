@@ -66,6 +66,26 @@ std::vector<aclrtLaunchKernelAttr> CreateRtsLaunchCfgAttrs(uint8_t scheMode, uin
     }
     return attrs;
 }
+
+void ResizeExecutorArgsBuf(NnopbaseExecutor *executor)
+{
+    OP_LOGI("Start resizing %s args buffer.", executor->opType);
+    const uint32_t ioNum = executor->args->inputs.num + executor->args->outputs.num;
+    size_t argsLen = NNOPBASE_MAX_ARGS_BUF_LEN;
+    const size_t tilingDataSize =
+        executor->args->binInfo->opParaSize == 0U ? NNOPBASE_MAX_TILING_DATA_LEN : executor->args->binInfo->opParaSize;
+    // 3k包括2k的输入输出、oom、dynamic输入的shape信息和rtHostInputInfo_t结构体
+    const size_t argSize = executor->args->inputs.hostInputSize + tilingDataSize + NNOPBASE_HOST_DATA_LEN;
+    OP_LOGI("ArgSize is %zu, hostInputSize is %zu.", argSize, executor->args->inputs.hostInputSize);
+    if ((ioNum > NNOPBASE_MAX_TENSOR_NUM) || (argSize > argsLen) ||
+        (tilingDataSize > NNOPBASE_MAX_TILING_DATA_LEN)) {
+        argsLen = NnopbaseCalcArgsSize(executor, tilingDataSize);
+    }
+    if (argsLen > executor->args->argsBuf.size()) {
+        executor->args->argsBuf.resize(argsLen);
+    }
+    OP_LOGI("Finish resizing %s args buffer.", executor->opType);
+}
 }
 
 void NnopbaseExecutorClearSet(NnopbaseExecutorSpaceSet *set)
@@ -809,7 +829,32 @@ aclnnStatus NnopbaseExecutorTilingAndUpdateBinInfo(NnopbaseExecutor *executor)
 
     // find static bin
     if (executor->regInfo->hasStaticShapeBin && NnopbaseExecutorGetStaticBinInfo(executor)) {
-        OP_LOGI("Op[%s] have find static bin", executor->opType);
+        OP_LOGI("Op[%s] have find static bin.", executor->opType);
+        if (executor->mc2OpCfg.isMc2) {
+            OP_LOGI("Start updating %s tilingInfo.", executor->opType);
+            ResizeExecutorArgsBuf(executor);
+            auto &tilingInfo = executor->args->tilingInfo;
+            auto staticBinInfo = executor->args->binInfo;
+            auto &staticKernelRunInfo = staticBinInfo->runInfoPtr;
+            tilingInfo.tilingKey = staticKernelRunInfo->tilingKey;
+            tilingInfo.blockDim = staticKernelRunInfo->blockDim;
+            tilingInfo.scheMode = static_cast<uint8_t>(staticKernelRunInfo->scheduleMode);
+            tilingInfo.aicpuBlockDim = staticKernelRunInfo->aicpuBlockDim;
+            tilingInfo.needAtomic = staticKernelRunInfo->clearAtomic;
+            tilingInfo.staticTilingData = staticKernelRunInfo->tilingData;
+            OP_LOGI("Updated static tilingInfo: opType : %s, aicpuBlockDim %u, blockDim %u,"
+                " scheduleMode %u,  tilingKey %llu clearAtomic %d staticJson TilingData Size %zu, actual Tiling OpParaSize %zu staticTilingDataSize %zu",
+                executor->opType,
+                tilingInfo.aicpuBlockDim,
+                tilingInfo.blockDim,
+                tilingInfo.scheMode,
+                tilingInfo.tilingKey,
+                tilingInfo.needAtomic,
+                staticKernelRunInfo->tilingData.size(),
+                tilingDataSize,
+                tilingInfo.staticTilingData.size()
+                );
+        }
         RecordNnopbaseTime(executor, NnopbaseTimeIdx::kFindBinEnd);
         return OK;
     }
@@ -824,20 +869,7 @@ aclnnStatus NnopbaseExecutorTilingAndUpdateBinInfo(NnopbaseExecutor *executor)
     NNOPBASE_ASSERT_OK_RETVAL(NnopbaseKernelRegister(executor, executor->args->binInfo));
     RecordNnopbaseTime(executor, NnopbaseTimeIdx::kFindBinEnd);
 
-    const uint32_t ioNum = executor->args->inputs.num + executor->args->outputs.num;
-    size_t argsLen = NNOPBASE_MAX_ARGS_BUF_LEN;
-    const size_t tilingDataSize =
-        executor->args->binInfo->opParaSize == 0U ? NNOPBASE_MAX_TILING_DATA_LEN : executor->args->binInfo->opParaSize;
-    // 3k包括2k的输入输出、oom、dynamic输入的shape信息和rtHostInputInfo_t结构体
-    const size_t argSize = executor->args->inputs.hostInputSize + tilingDataSize + NNOPBASE_HOST_DATA_LEN;
-    OP_LOGI("ArgSize is %zu, hostInputSize is %zu.", argSize, executor->args->inputs.hostInputSize);
-    if ((ioNum > NNOPBASE_MAX_TENSOR_NUM) || (argSize > argsLen) ||
-        (tilingDataSize > NNOPBASE_MAX_TILING_DATA_LEN)) {
-        argsLen = NnopbaseCalcArgsSize(executor, tilingDataSize);
-    }
-    if (argsLen > executor->args->argsBuf.size()) {
-        executor->args->argsBuf.resize(argsLen);
-    }
+    ResizeExecutorArgsBuf(executor);
 
     // do tiling
     NNOPBASE_ASSERT_OK_RETVAL(NnopbaseExecutorDoTiling(executor));
@@ -989,7 +1021,10 @@ aclnnStatus NnopbaseExecutorRunForWorkspace(NnopbaseExecutor *executor, uint64_t
 
 static inline aclnnStatus NnopbaseDumpNodeInfo(NnopbaseExecutor *executor)
 {
-    if ((op::internal::GetOpProfilingRecordArgFlag()) && (!executor->mc2OpCfg.isMc2)) {
+    OP_LOGI("Start dump node info for operator %s", executor->opType);
+    bool isOpSupportDump = (!executor->mc2OpCfg.isMc2) || 
+        (executor->mc2OpCfg.isMc2 && (executor->mc2OpCfg.sType == NnopbaseHcclServerType::NNOPBASE_HCCL_SERVER_TYPE_MTE));
+    if (op::internal::opProfilingSwitch.recordOpArgFlag && isOpSupportDump) {
         int8_t binType = 1; // 1表示dynamic
         if (executor->args->binInfo->isStaticShape) {
             NNOPBASE_ASSERT_OK_RETVAL(NnopbaseTilingContextBuild(executor));
@@ -1002,6 +1037,7 @@ static inline aclnnStatus NnopbaseDumpNodeInfo(NnopbaseExecutor *executor)
             op::internal::PtrCastTo<const gert::TilingContext>(executor->contextExt.context),
             aclnnOpInfoRecord::OpCompilerOption(g_nnopbaseSysCfgParams.implMode, g_nnopbaseSysCfgParams.deterministic),
             &executor->opKernelInfo);
+        OP_LOGI("Dumpe node info for operator %s finished.", executor->opType);  
     }
     return OK;
 }
