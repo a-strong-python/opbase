@@ -1332,21 +1332,29 @@ aclnnStatus NnopbaseCollecterWork(NnopbaseBinCollecter *const collecter)
     OP_LOGI("[NnopbaseCollecter] Collecter work start.");
     std::vector<std::pair<std::string, gert::OppImplVersionTag>> basePath;
     NnopbaseGetBasePath(collecter, basePath);
+    RecordNnopbaseInitTime(collecter, NnopbaseCollectorTimeIdx::kGetBasePathEnd);
+    
     if (basePath.size() > 0) {
         (void)(NnopbaseLoadTilingSo(basePath));
     }
+    RecordNnopbaseInitTime(collecter, NnopbaseCollectorTimeIdx::kLoadTilingSoEnd);
+
     if (NnopbaseIsExceptionDumpEnable() || g_nnopbaseSysCfgParams.enableDebugKernel) {
         (void)NnopbaseCollecterGetDebugKernelPathAndReadConfig(collecter);
     }
-    (void)NnopbaseCollecterGetStaticKernelPathAndReadConfig(collecter);
+    RecordNnopbaseInitTime(collecter, NnopbaseCollectorTimeIdx::kLoadDebugKernelEnd);
 
+    (void)NnopbaseCollecterGetStaticKernelPathAndReadConfig(collecter);
     const aclnnStatus retForStaticBinaryInfo = NnopbaseCollecterGetStaticBinaryInfo(collecter);
     if (retForStaticBinaryInfo != OK) {
         CHECK_COND((basePath.size() >= 1), ACLNN_ERR_PARAM_INVALID,
             "May not set ASCEND_OPP_PATH or ASCEND_CUSTOM_OPP_PATH in env!");
     }
+    RecordNnopbaseInitTime(collecter, NnopbaseCollectorTimeIdx::kLoadStaticKernelEnd);
+    
     const aclnnStatus retForDynamicKernelInfo =
         NnopbaseCollecterGetDynamicKernelPathAndReadConfig(collecter, basePath);
+    RecordNnopbaseInitTime(collecter, NnopbaseCollectorTimeIdx::kLoadDynamicKernelEnd);
     CHECK_COND((retForStaticBinaryInfo == OK) || (retForDynamicKernelInfo == OK), ACLNN_ERR_PARAM_INVALID,
         "Get path and read binary_info_config.json failed, "
             "please check if the opp_kernel package is installed!");
