@@ -44,7 +44,7 @@ set(COMMON_INCLUDING_PATH
 #add_library(nnopbase SHARED ${opInfoRecordSrc})
 #target_include_directories(nnopbase PRIVATE ${COMMON_INCLUDING_PATH} ${opInfoRecordInclude})
 add_library(nnopbase SHARED)
-target_include_directories(nnopbase PRIVATE ${COMMON_INCLUDING_PATH})
+target_include_directories(nnopbase BEFORE PRIVATE ${COMMON_INCLUDING_PATH})
 
 target_link_libraries(nnopbase
     PRIVATE
