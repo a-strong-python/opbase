@@ -43,6 +43,19 @@ static const std::vector<std::string> OPS_PATH_VEC = {
     "ops_legacy" // 低优先级
 };
 
+void HexDecode(const std::string &hexStr, std::vector<NnopbaseUChar> &bytesArray)
+{
+    if (hexStr.size() % 2U == 1U) {
+        OP_LOGW("To convert static tiling data, the size of tiling data must be even!");
+        return;
+    }
+    for (size_t i = 0U; i < hexStr.size(); i+=2U) { // String内容按每2个字符读取
+        std::string byteStr = hexStr.substr(i, 2);  // 每2个十六进制字符拼一个字节数据
+        uint8_t byte = static_cast<uint8_t>(std::stoul(byteStr, nullptr, 16));
+        bytesArray.emplace_back(byte);
+    }
+}
+
 void NnopbaseTrim(string &result, const NnopbaseChar delims)
 {
     string::size_type index = result.find_last_not_of(delims);
@@ -665,6 +678,20 @@ aclnnStatus NnopbaseCollecterAddBinInfo(const string &key, NnopbaseRegInfo *cons
         binInfo->binLen = jsonInfo.binLen;
         binInfo->bin = jsonInfo.bin;
     }
+    if (!jsonInfo.runInfo.tilingData.empty()) {
+        binInfo->runInfoPtr = std::make_shared<StaticKernelJsonRunInfo>(jsonInfo.runInfo);
+        OP_LOGI("Update runInfo of json to binInfo, aicpuBlockDim %u, blockDim %u,"
+        " localMemorySize %u scheduleMode %u, tilingCond %u tilingKey %llu clearAtomic %d workspaceSizesNum:%zu",
+            binInfo->runInfoPtr->aicpuBlockDim,
+            binInfo->runInfoPtr->blockDim,
+            binInfo->runInfoPtr->localMemorySize,
+            binInfo->runInfoPtr->scheduleMode,
+            binInfo->runInfoPtr->tilingCond,
+            binInfo->runInfoPtr->tilingKey,
+            binInfo->runInfoPtr->clearAtomic,
+            binInfo->runInfoPtr->workspaceSizesNum
+        );
+    }
 
     auto vec = op::internal::PtrCastTo<gert::ContinuousVector>(binInfo->staticWorkspaceSizes);
     NNOPBASE_ASSERT_TRUE_RETVAL(memcpy_s(vec->MutableData(), sizeof(size_t) * vec->GetCapacity(),
@@ -674,6 +701,42 @@ aclnnStatus NnopbaseCollecterAddBinInfo(const string &key, NnopbaseRegInfo *cons
     NNOPBASE_ASSERT_OK_RETVAL(NnopbaseBinInfoSetOpBinInfoKey(binInfo.get(), verbose, len));
     NnopbaseCollecterInsertBinInfo(regInfo, binInfo.release()); // insert in list
     OP_LOGD("Finish add %s binInfo.", regInfo->key.opType.c_str());
+    return OK;
+}
+
+aclnnStatus NnopbaseUpdateStaticJsonRunInfo(NnopbaseJsonInfo &jsonInfo)
+{
+    std::string staticKernelBinPath = jsonInfo.path;
+    try {
+        const size_t pos = staticKernelBinPath.find(".o");
+        if (pos == std::string::npos) {
+            return ACLNN_ERR_PARAM_INVALID;
+        }
+        std::string staticKernelJsonPath = staticKernelBinPath.substr(0U, pos +1U) + "json";
+        nlohmann::json staticKernelRunInfoConfig;
+        if (NnopbaseReadJsonConfig(staticKernelJsonPath, staticKernelRunInfoConfig) != OK) {
+            return ACLNN_ERR_PARAM_INVALID;
+        }
+        OP_LOGI("Read json static kernel json info success  %s", staticKernelJsonPath.c_str());
+        auto &runInfo = staticKernelRunInfoConfig["runInfo"];
+        jsonInfo.runInfo.aicpuBlockDim = runInfo["aicpu_block_dim"].get<uint32_t>();
+        jsonInfo.runInfo.blockDim = runInfo["block_dim"].get<uint32_t>();
+        jsonInfo.runInfo.localMemorySize = runInfo["local_memory_size"].get<uint32_t>();
+        jsonInfo.runInfo.scheduleMode = runInfo["schedule_mode"].get<uint32_t>();
+        jsonInfo.runInfo.tilingCond = runInfo["tiling_cond"].get<uint32_t>();
+        jsonInfo.runInfo.tilingKey = runInfo["tiling_key"].get<uint64_t>();
+        jsonInfo.runInfo.clearAtomic = runInfo["clear_atomic"].get<uint32_t>();
+        std::string tilingData = runInfo["tiling_data"].get<std::string>();
+        jsonInfo.runInfo.workspaceSizesNum = staticKernelRunInfoConfig["workspace"]["num"].get<size_t>();
+        HexDecode(tilingData, jsonInfo.runInfo.tilingData);
+        jsonInfo.runInfo.workspaceSizes.resize(jsonInfo.runInfo.workspaceSizesNum);
+        for (size_t i = 0U; i < jsonInfo.runInfo.workspaceSizesNum; ++i) {
+            jsonInfo.runInfo.workspaceSizes[i] = staticKernelRunInfoConfig["workspace"]["size"][i].get<size_t>();
+        }
+    } catch (const nlohmann::json::exception &e) {
+        OP_LOGW("Read op %s jsonfile runInfo failed, reason %s", jsonInfo.opType.c_str(), e.what());
+        return ACLNN_ERR_PARAM_INVALID;
+    }
     return OK;
 }
 
@@ -1098,6 +1161,9 @@ aclnnStatus NnopbaseCollecterReadDebugKernelOpInfoConfig(NnopbaseBinCollecter *c
                 OP_LOGW("Read op %s jsonfile failed.", jsonInfo.opType.c_str());
                 continue;
             }
+            if (NnopbaseUpdateStaticJsonRunInfo(jsonInfo) != OK) {
+                OP_LOGW("Read op %s static json runInfo failed.", jsonInfo.opType.c_str());
+            }
             NNOPBASE_ASSERT_OK_RETVAL(NnopbaseCollecterAddRepoInfos(collecter, jsonInfo, oppImplVersion));
         }
 
@@ -1179,6 +1245,10 @@ aclnnStatus NnopbaseCollecterReadStaticKernelOpInfoConfig(NnopbaseBinCollecter *
             if (NnopbaseUpdateStaticJsonInfo(binInfo, jsonInfo) != OK) {
                 OP_LOGW("Read op %s jsonfile failed.", jsonInfo.opType.c_str());
                 continue;
+            }
+            if (NnopbaseUpdateStaticJsonRunInfo(jsonInfo) != OK) {
+                // 不是每个静态json都包含runInfo字段，该字段是否存在不影响staticBin的增改
+                OP_LOGW("Read op %s static json runInfo failed.", jsonInfo.opType.c_str());
             }
             NNOPBASE_ASSERT_OK_RETVAL(NnopbaseCollecterAddRepoInfos(collecter, jsonInfo, oppImplVersion));
         }

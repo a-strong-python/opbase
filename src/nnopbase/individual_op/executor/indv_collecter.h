@@ -103,6 +103,7 @@ aclnnStatus NnopbaseUpdateStaticJsonInfo(nlohmann::json &binInfo, NnopbaseJsonIn
 
 aclnnStatus NnopbaseUpdateStaticBinJsonInfos(NnopbaseBinCollecter *const collecter, const NnopbaseChar *const opType);
 aclnnStatus NnopbaseRefreshStaticKernelInfos(NnopbaseBinCollecter *const collecter);
+aclnnStatus NnopbaseUpdateStaticJsonRunInfo(NnopbaseJsonInfo &jsonInfo);
 static inline aclnnStatus NnopbaseCollecterInit(NnopbaseBinCollecter *collecter)
 {
     for (size_t i = 0U; i < NNOPBASE_NORM_MAX_BIN_BUCKETS; i++) {

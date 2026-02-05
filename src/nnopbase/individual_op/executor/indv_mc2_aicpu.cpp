@@ -34,10 +34,18 @@ aclnnStatus NnopbaseGetHcomResource(NnopbaseExecutor *executor, rtStream_t const
             executor->aicpuNotify.push_back(std::make_pair(nullptr, nullptr));
             continue;
         }
-        NNOPBASE_ASSERT_OK_RETVAL(nnopbase::IndvHcclWrapper::GetInstance().HcclAllocComResourceByTiling(commHandle,
-            stream,
-            (op::internal::PtrCastTo<NnopbaseTilingData>(executor->args->tilingInfo.tilingData))->GetData(),
-            &contextAddr));
+        if (!executor->hasTiling) {
+            // 静态mc2算子场景，用json读取的静态tilingData去激活Hccl通信
+            NNOPBASE_ASSERT_OK_RETVAL(nnopbase::IndvHcclWrapper::GetInstance().HcclAllocComResourceByTiling(commHandle,
+                stream,
+                executor->args->tilingInfo.staticTilingData.data(),
+                &contextAddr));
+        } else {
+            NNOPBASE_ASSERT_OK_RETVAL(nnopbase::IndvHcclWrapper::GetInstance().HcclAllocComResourceByTiling(commHandle,
+                stream,
+                ((NnopbaseTilingData *)executor->args->tilingInfo.tilingData)->GetData(),
+                &contextAddr));
+        }
         executor->contextAddr.push_back(contextAddr);
         rtStream_t aicpuStream = nullptr;
         rtStream_t notify[NNOPBASE_MC2_NOTIFY_COUNT] = {};
