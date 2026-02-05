@@ -477,18 +477,17 @@ aclnnStatus NnopbaseLoadTilingSo(std::vector<std::pair<std::string, gert::OppImp
         }
         for (auto tilingSoPath : tilingSoPaths) {
             OP_LOGI("Tiling so path: %s", tilingSoPath.c_str());
-            if (mmRealPath(tilingSoPath.c_str(), &(soPath[0U]), NNOPBASE_FILE_PATH_MAX_LEN) != EN_OK) {
-                OP_LOGW("Get op tiling so path for %s failed, errmsg:%s.", tilingSoPath.c_str(), NnopbaseGetmmErrorMsg());
-            } else {
-                auto registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(basePath[i].second);
-                if (registry == nullptr) {
-                    registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
-                    NNOPBASE_ASSERT_NOTNULL_RETVAL(registry);
-                    gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(registry, basePath[i].second);
-                }
-                gert::OppSoDesc oppSoDesc({ge::AscendString(soPath.data())}, ge::AscendString(GetOpSoPackageName(tilingSoPath).c_str()));
-                registry->AddSoToRegistry(oppSoDesc);
+            auto registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(basePath[i].second);
+            if (registry == nullptr) {
+                registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
+                NNOPBASE_ASSERT_NOTNULL_RETVAL(registry);
+                gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(registry, basePath[i].second);
+            }
+            gert::OppSoDesc oppSoDesc({ge::AscendString(soPath.data())}, ge::AscendString(GetOpSoPackageName(tilingSoPath).c_str()));
+            if(registry->AddSoToRegistry(oppSoDesc) == ge::GRAPH_SUCCESS) {
                 openSoSuccess = true;
+            } else {
+                OP_LOGW("Load op tiling so path for %s failed.", tilingSoPath.c_str());
             }
         }
     }
