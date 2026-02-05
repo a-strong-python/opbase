@@ -1040,17 +1040,14 @@ static aclnnStatus NnopbaseUpdateCommonJsonInfo(nlohmann::json &binInfo, const s
     const std::string &kernelPath = kernelSubPath + relativeBinPath;
     jsonInfo.coreType = static_cast<CoreType>(coreType);
     // get kernelPath
-    // if (mmRealPath(kernelPath.c_str(), jsonInfo.path, NNOPBASE_FILE_PATH_MAX_LEN) != EN_OK) {
-    //     OP_LOGW("Get kernel path for %s failed, errmsg:%s.", kernelPath.c_str(), NnopbaseGetmmErrorMsg());
-    //     return ACLNN_ERR_PARAM_INVALID;
-    // }
-    const errno_t ret = strcpy_s(jsonInfo.path, NNOPBASE_FILE_PATH_MAX_LEN, kernelPath.c_str());
-    CHECK_COND(ret == EOK,
-        ACLNN_ERR_PARAM_INVALID, "Strcpy kernelPath[%s] to jsonInfo.path[%s] failed, result is %d.",
-        kernelPath.c_str(), jsonInfo.path, ret);
+    if (mmRealPath(kernelPath.c_str(), jsonInfo.path, NNOPBASE_FILE_PATH_MAX_LEN) != EN_OK) {
+        OP_LOGW("Get kernel path for %s failed, errmsg:%s.", kernelPath.c_str(), NnopbaseGetmmErrorMsg());
+        return ACLNN_ERR_PARAM_INVALID;
+    }
     OP_LOGI("Get op[%s] coreType is [%d], binPath is [%s]",
         jsonInfo.opType.c_str(), jsonInfo.coreType, jsonInfo.path);
     jsonInfo.multiKernelType = 0U;
+    
     if ((jsonInfo.coreType == kMix || jsonInfo.coreType == kMixAiCore || jsonInfo.coreType == kMixAiv)) {
         try {
             jsonInfo.multiKernelType = binInfo["multiKernelType"].get<uint32_t>();
