@@ -30,7 +30,7 @@
         <os_version>$(OS_VER)</os_version>
         <arch>$(ARCH)</arch>
     </generate_info>
-    <file_info copy_type="source" src_path="" dst_path="ops_base/include" install_path="$(TARGET_ENV)/pkg_inc" install_type="all">
+    <file_info copy_type="source" src_path="" dst_path="ops_base/pkg_inc" install_path="$(TARGET_ENV)/pkg_inc" install_type="all">
         <file value="aicpu_common" install_mod="550" entity="true"/>
     </file_info>
     <file_info copy_type="source" src_path="" dst_path="ops_base/pkg_inc" install_path="$(TARGET_ENV)/pkg_inc" install_type="all">
