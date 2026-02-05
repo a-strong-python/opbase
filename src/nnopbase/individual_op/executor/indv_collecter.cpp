@@ -483,7 +483,7 @@ aclnnStatus NnopbaseLoadTilingSo(std::vector<std::pair<std::string, gert::OppImp
                 NNOPBASE_ASSERT_NOTNULL_RETVAL(registry);
                 gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(registry, basePath[i].second);
             }
-            gert::OppSoDesc oppSoDesc({ge::AscendString(soPath.data())}, ge::AscendString(GetOpSoPackageName(tilingSoPath).c_str()));
+            gert::OppSoDesc oppSoDesc({ge::AscendString(tilingSoPath.c_str())}, ge::AscendString(GetOpSoPackageName(tilingSoPath).c_str()));
             if(registry->AddSoToRegistry(oppSoDesc) == ge::GRAPH_SUCCESS) {
                 openSoSuccess = true;
             } else {
