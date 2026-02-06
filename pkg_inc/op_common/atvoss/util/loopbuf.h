@@ -15,7 +15,7 @@
 #ifndef UTIL_LOOPBUF_H_
 #define UTIL_LOOPBUF_H_
 
-#include "kernel_operator.h"
+#include "basic_api/kernel_vec_intf.h"
 namespace Ops {
 namespace Base {
 #ifdef __CCE_KT_TEST__
