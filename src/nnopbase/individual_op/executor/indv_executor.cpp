@@ -1037,7 +1037,7 @@ static inline aclnnStatus NnopbaseDumpNodeInfo(NnopbaseExecutor *executor)
             op::internal::PtrCastTo<const gert::TilingContext>(executor->contextExt.context),
             aclnnOpInfoRecord::OpCompilerOption(g_nnopbaseSysCfgParams.implMode, g_nnopbaseSysCfgParams.deterministic),
             &executor->opKernelInfo);
-        OP_LOGI("Dumpe node info for operator %s finished.", executor->opType);  
+        OP_LOGI("Dump node info for operator %s finished.", executor->opType);  
     }
     return OK;
 }
