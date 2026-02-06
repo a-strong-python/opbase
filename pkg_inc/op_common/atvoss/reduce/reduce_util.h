@@ -17,7 +17,7 @@
 #define _REDUCE_UTIL_H_
 #include <stdint.h>
 #ifdef __CCE_AICORE__
-#include "kernel_operator.h"
+#include "basic_api/kernel_vec_intf.h"
 #endif
 
 #ifndef INFINITY

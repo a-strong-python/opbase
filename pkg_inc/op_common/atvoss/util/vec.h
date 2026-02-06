@@ -17,7 +17,11 @@
 #include "elems.h"
 
 #ifdef __CCE_AICORE__
-#include "kernel_operator.h"
+// #include "basic_api/kernel_vec_intf.h"
+// #include "basic_api/kernel_basic_intf.h"
+// #include "basic_api/kernel_cube_intf.h"
+// #include "micro_api/kernel_micro_intf.h"
+#include  "kernel_operator.h"
 namespace Ops {
 namespace Base {
 using namespace AscendC;
