@@ -15,7 +15,7 @@
 #ifndef UTIL_SYNC_H_
 #define UTIL_SYNC_H_
 
-#include "kernel_operator.h"
+#include "basic_api/kernel_vec_intf.h"
 namespace Ops {
 namespace Base {
 using namespace AscendC;

@@ -11,7 +11,7 @@
 #ifndef BROADCAST_SCH_H_
 #define BROADCAST_SCH_H_
 
-#include "kernel_operator.h"
+#include "basic_api/kernel_vec_intf.h"
 #include "broadcast_sch_nddma.h"
 #include "broadcast_sch_one_dim.h"
 #include "broadcast_sch_one_dim_advance.h"

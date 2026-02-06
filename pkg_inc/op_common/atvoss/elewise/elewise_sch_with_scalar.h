@@ -16,7 +16,7 @@
 #define ELEWISE_SCH_WITH_SCALAR_H_
 
 #include "atvoss/util/dag.h"
-#include "kernel_operator.h"
+#include "basic_api/kernel_vec_intf.h"
 #include "atvoss/util/sync.h"
 #include "atvoss/util/vec.h"
 #include "elewise_base_struct.h"
