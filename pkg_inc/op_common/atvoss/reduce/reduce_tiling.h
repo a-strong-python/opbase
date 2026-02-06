@@ -317,15 +317,15 @@ protected:
 
     ge::graphStatus AxesCheck(const std::vector<int64_t>& shape, const std::vector<int64_t>& axes);
 
-    void EliminateOne(const std::vector<int64_t>& oriShape, std::vector<int64_t>& axes, uint64_t* shape, int32_t& shapeSize, uint64_t* viewStride);
+    void EliminateOne(uint64_t* viewShape, int64_t* viewStride, int32_t& shapeSize);
 
-    void PadDimForNonContiguous(std::vector<int64_t>& axes, uint64_t* shape, int32_t& shapeSize, uint64_t* viewStride);
+    void PadDimForNonContiguous(uint64_t* viewShape, int64_t* viewStride, int32_t& shapeSize);
 
-    void MergeAxis(std::vector<int64_t>& axes, uint64_t* shape, int32_t& shapeSize, uint64_t* viewStride);
+    void MergeAxis(uint64_t* viewShape, int64_t* viewStride, int32_t& shapeSize);
 
     void DoReduceTiling(ReduceTilingKey& key);
 
-    void TransformShape(const std::vector<int64_t>& oriShape, std::vector<int64_t>& axes, uint64_t* shape, int32_t& shapeSize, uint64_t* stride);
+    void TransformShape(uint64_t* shape, int64_t* newStride, int32_t& shapeSize);
 
     template <class Pattern>
     void PadDimOne(uint64_t* shape);
