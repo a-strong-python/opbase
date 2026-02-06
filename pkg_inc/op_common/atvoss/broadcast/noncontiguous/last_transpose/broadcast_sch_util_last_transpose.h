@@ -15,7 +15,7 @@
 #ifndef BROADCAST_SCH_UTILS_LAST_TRANSPOSE_H_
 #define BROADCAST_SCH_UTILS_LAST_TRANSPOSE_H_
 
-#include "kernel_operator.h"
+#include "basic_api/kernel_vec_intf.h"
 
 namespace Ops {
 namespace Base {

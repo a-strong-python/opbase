@@ -16,7 +16,7 @@
 #ifndef BROADCAST_SCH_NLAST_TRANSPOSE_UB_BROADCAST_BASE_H_
 #define BROADCAST_SCH_NLAST_TRANSPOSE_UB_BROADCAST_BASE_H_
 
-#include "kernel_operator.h"
+#include "basic_api/kernel_vec_intf.h"
 #include "atvoss/util/dag.h"
 #include "atvoss/util/vec.h"
 #include "atvoss/util/dfx.h"
