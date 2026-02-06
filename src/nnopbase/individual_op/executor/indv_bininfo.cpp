@@ -481,7 +481,8 @@ aclnnStatus NnopbaseKernelUnRegister(void **handle)
 aclnnStatus NnopbaseBinInfoReadBinFile(const NnopbaseChar *const binPath, const NnopbaseUChar **bin, uint32_t *binLen)
 {
     struct stat statbuf;
-    NNOPBASE_ASSERT_TRUE_RETVAL(stat(binPath, &statbuf) != -1);
+    CHECK_COND(stat(binPath, &statbuf) != -1,
+        ACLNN_ERR_PARAM_INVALID, "Failed to stat file: %s", binPath);
     NNOPBASE_ASSERT_TRUE_RETVAL(statbuf.st_size > 0);
     const size_t size = static_cast<size_t>(statbuf.st_size);
     auto buf = std::make_unique<NnopbaseUChar[]>(size);
