@@ -15,7 +15,7 @@
 
 #ifndef OP_COMMON_OP_KERNEL_PLATFORM_UTIL_H
 #define OP_COMMON_OP_KERNEL_PLATFORM_UTIL_H
-#include "kernel_operator.h"
+#include "basic_api/kernel_vec_intf.h"
 
 namespace Ops{
 namespace Base {

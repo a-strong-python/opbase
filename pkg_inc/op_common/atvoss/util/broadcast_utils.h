@@ -15,7 +15,7 @@
 #ifndef ASCENDC_BROADCAST_UTILS_H_
 #define ASCENDC_BROADCAST_UTILS_H_
 
-#include "kernel_operator.h"
+#include "basic_api/kernel_vec_intf.h"
 namespace Ops {
 namespace Base {
 static constexpr int64_t BROADCAST_MAX_DIMS = 8;
