@@ -76,7 +76,7 @@ void ResizeExecutorArgsBuf(NnopbaseExecutor *executor)
         executor->args->binInfo->opParaSize == 0U ? NNOPBASE_MAX_TILING_DATA_LEN : executor->args->binInfo->opParaSize;
     // 3k包括2k的输入输出、oom、dynamic输入的shape信息和rtHostInputInfo_t结构体
     const size_t argSize = executor->args->inputs.hostInputSize + tilingDataSize + NNOPBASE_HOST_DATA_LEN;
-    OP_LOGI("ArgSize is %zu, hostInputSize is %zu.", argSize, executor->args->inputs.hostInputSize);
+    OP_LOGI("Tiling data size is %zu, argSize is %zu, hostInputSize is %zu.", tilingDataSize, argSize, executor->args->inputs.hostInputSize);
     if ((ioNum > NNOPBASE_MAX_TENSOR_NUM) || (argSize > argsLen) ||
         (tilingDataSize > NNOPBASE_MAX_TILING_DATA_LEN)) {
         argsLen = NnopbaseCalcArgsSize(executor, tilingDataSize);
@@ -843,7 +843,7 @@ aclnnStatus NnopbaseExecutorTilingAndUpdateBinInfo(NnopbaseExecutor *executor)
             tilingInfo.needAtomic = staticKernelRunInfo->clearAtomic;
             tilingInfo.staticTilingData = staticKernelRunInfo->tilingData;
             OP_LOGI("Updated static tilingInfo: opType : %s, aicpuBlockDim %u, blockDim %u,"
-                " scheduleMode %u,  tilingKey %llu clearAtomic %d staticJson TilingData Size %zu, actual Tiling OpParaSize %zu staticTilingDataSize %zu",
+                " scheduleMode %u,  tilingKey %llu clearAtomic %d staticJson TilingData Size %zu,  staticTilingDataSize %zu",
                 executor->opType,
                 tilingInfo.aicpuBlockDim,
                 tilingInfo.blockDim,
@@ -851,7 +851,6 @@ aclnnStatus NnopbaseExecutorTilingAndUpdateBinInfo(NnopbaseExecutor *executor)
                 tilingInfo.tilingKey,
                 tilingInfo.needAtomic,
                 staticKernelRunInfo->tilingData.size(),
-                tilingDataSize,
                 tilingInfo.staticTilingData.size()
                 );
         }
@@ -1037,7 +1036,7 @@ static inline aclnnStatus NnopbaseDumpNodeInfo(NnopbaseExecutor *executor)
             op::internal::PtrCastTo<const gert::TilingContext>(executor->contextExt.context),
             aclnnOpInfoRecord::OpCompilerOption(g_nnopbaseSysCfgParams.implMode, g_nnopbaseSysCfgParams.deterministic),
             &executor->opKernelInfo);
-        OP_LOGI("Dumpe node info for operator %s finished.", executor->opType);  
+        OP_LOGI("Dump node info for operator %s finished.", executor->opType);  
     }
     return OK;
 }
