@@ -15,7 +15,7 @@
 #include "register/op_impl_registry.h"
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "graph/utils/type_utils.h"
-#include "hcom/hcom_topo_info.h"
+// #include "hcom/hcom_topo_info.h"
 #include "opdev/op_log.h"
 #include "opdev/op_errno.h"
 #include "bin_to_json.h"
@@ -406,33 +406,33 @@ nlohmann::json AddExtraInfoToOpJson(nlohmann::json &opJson, const nlohmann::json
         if (attr.is_null) {
             continue;
         }
-        const std::string attrName = attr["name"].get<std::string>();
-        if (attrName.compare(MC2_ATTR_GROUP_EP_STR) == 0 || attrName.compare(MC2_ATTR_GROUP_TP_STR) == 0) {
-            std::string actualGroupName = attr["value"].get<std::string>();
-            if (actualGroupName.empty()) {
-                OP_LOGW("Mc2 operator attribute %s has no value.", attrName.c_str());
-                return nullJ;
-            }
-            ge::HcomTopoInfo::TopoInfo info{};
-            CHECK_COND(ge::HcomTopoInfo::Instance().TryGetGroupTopoInfo(actualGroupName.c_str(), info), nullJ,
-                OP_LOGW("Get TopoInfo for attr %s failed.", actualGroupName.c_str()));
-            nlohmann::json topoInfoJson;
-            if (info.notify_handle != nullptr) {
-                topoInfoJson["notify_handle"] = reinterpret_cast<uintptr_t>(info.notify_handle);
-            } else {
-                OP_LOGW("notify_handle in topoInfo for group %s is null.", actualGroupName.c_str());
-            }
-            nlohmann::json topoLevelDescs = nlohmann::json::array();
-            for (size_t j = 0U; j < static_cast<size_t>(ge::HcomTopoInfo::TopoLevel::MAX); ++j) {
-                nlohmann::json topoLevelDesc;
-                topoLevelDesc["comm_sets"] = info.topo_level_descs[j].comm_sets;
-                topoLevelDesc["rank_size"] = info.topo_level_descs[j].rank_size;
-                topoLevelDescs.push_back(topoLevelDesc);
-            }
-            topoInfoJson["topo_level_descs"] = topoLevelDescs;
-            topoInfoJson["local_window_size"] = info.local_window_size;
-            topoInfosJson[attrName] = topoInfoJson;
-        }
+        // const std::string attrName = attr["name"].get<std::string>();
+        // if (attrName.compare(MC2_ATTR_GROUP_EP_STR) == 0 || attrName.compare(MC2_ATTR_GROUP_TP_STR) == 0) {
+        //     std::string actualGroupName = attr["value"].get<std::string>();
+        //     if (actualGroupName.empty()) {
+        //         OP_LOGW("Mc2 operator attribute %s has no value.", attrName.c_str());
+        //         return nullJ;
+        //     }
+        //     ge::HcomTopoInfo::TopoInfo info{};
+        //     CHECK_COND(ge::HcomTopoInfo::Instance().TryGetGroupTopoInfo(actualGroupName.c_str(), info), nullJ,
+        //         OP_LOGW("Get TopoInfo for attr %s failed.", actualGroupName.c_str()));
+        //     nlohmann::json topoInfoJson;
+        //     if (info.notify_handle != nullptr) {
+        //         topoInfoJson["notify_handle"] = reinterpret_cast<uintptr_t>(info.notify_handle);
+        //     } else {
+        //         OP_LOGW("notify_handle in topoInfo for group %s is null.", actualGroupName.c_str());
+        //     }
+        //     nlohmann::json topoLevelDescs = nlohmann::json::array();
+        //     for (size_t j = 0U; j < static_cast<size_t>(ge::HcomTopoInfo::TopoLevel::MAX); ++j) {
+        //         nlohmann::json topoLevelDesc;
+        //         topoLevelDesc["comm_sets"] = info.topo_level_descs[j].comm_sets;
+        //         topoLevelDesc["rank_size"] = info.topo_level_descs[j].rank_size;
+        //         topoLevelDescs.push_back(topoLevelDesc);
+        //     }
+        //     topoInfoJson["topo_level_descs"] = topoLevelDescs;
+        //     topoInfoJson["local_window_size"] = info.local_window_size;
+        //     topoInfosJson[attrName] = topoInfoJson;
+        // }
     }
     return topoInfosJson;
 }
