@@ -16,7 +16,7 @@
 #ifndef OPS_BUILT_IN_OP_ASCENDC_LOAD_STORE_UTILS_H_
 #define OPS_BUILT_IN_OP_ASCENDC_LOAD_STORE_UTILS_H_
 
-#include "kernel_operator.h"
+#include "basic_api/kernel_vec_intf.h"
 
 namespace ops {
 using namespace AscendC;

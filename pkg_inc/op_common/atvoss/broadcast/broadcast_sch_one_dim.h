@@ -15,7 +15,7 @@
 #ifndef BROADCAST_ONE_DIM_SCH_H_
 #define BROADCAST_ONE_DIM_SCH_H_
 
-#include "kernel_operator.h"
+#include "basic_api/kernel_vec_intf.h"
 #include "atvoss/util/dag.h"
 #include "atvoss/util/sync.h"
 #include "atvoss/util/vec.h"
