@@ -42,6 +42,7 @@ public:
 
 private:
     std::vector<PlatformInfo *> platformInfoList_;
+    std::vector<int64_t> refTime_;
     PlatformInfo invalidPlatform_;
 };
 
@@ -406,6 +407,22 @@ const PlatformInfo &PlatformThreadLocalCtx::GetPlatformInfo()
         PlatformInfo *info = new PlatformInfo(platformInfoList_.size());
         platformInfoList_.push_back(info);
     }
+    while (refTime_.size() <= static_cast<size_t>(deviceId)) {
+        refTime_.push_back(-1);
+    }
+    int64_t timestamp = 0;
+    ret = rtGetPlatformRefTime(deviceId, &timestamp);
+    OP_CHECK(ret == RT_ERROR_NONE,
+            OP_LOGE(ACLNN_ERR_RUNTIME_ERROR, "get platform refresh time failed."),
+            return invalidPlatform_);
+    if (platformInfoList_[deviceId]->Valid() && refTime_[deviceId] < timestamp) {
+        OP_LOGI("PlatformInfoList update, old aicoreNum: %d", platformInfoList_[deviceId]->GetCubeCoreNum());
+        printf("PlatformInfoList update, old aicoreNum: %d\n", platformInfoList_[deviceId]->GetCubeCoreNum());
+        delete platformInfoList_[deviceId];
+        platformInfoList_[deviceId] = new PlatformInfo(deviceId);
+        refTime_[deviceId] = timestamp;
+    }
+
     OP_LOGI("GetCurrentPlatformInfo, get current device is: %d, tPlatformInfoList.size(): %lu",
         deviceId, platformInfoList_.size());
     if (!platformInfoList_[deviceId]->Valid()) {
@@ -421,6 +438,8 @@ const PlatformInfo &PlatformThreadLocalCtx::GetPlatformInfo()
             OP_LOGI("GetRuntimePlatformInfosByDevice success.");
             PlatformInfoImpl *platformInfoImpl = new PlatformInfoImpl(platformOriginInfo);
             platformInfoList_[deviceId]->SetPlatformImpl(platformInfoImpl);
+            OP_LOGI("New aicoreNum: %d", platformInfoList_[deviceId]->GetCubeCoreNum());
+            printf("New aicoreNum: %d\n", platformInfoList_[deviceId]->GetCubeCoreNum());
         }
     }
     return *platformInfoList_[deviceId];
