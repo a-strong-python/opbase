@@ -517,6 +517,7 @@ void AddSeperator()
 
 static void AddParamToBuf(const aclTensor *tensor, OpCacheThreadLocalData *tlsData)
 {
+    auto start = std::chrono::high_resolution_clock::now();
     if (tensor == nullptr) {
         AddSeperator(tlsData);
         return;
@@ -564,6 +565,11 @@ static void AddParamToBuf(const aclTensor *tensor, OpCacheThreadLocalData *tlsDa
     // format
     op::Format viewFormat = tensor->GetViewFormat();
     OpCacheAdd4Byte(&viewFormat, hashBuf, hashOffset);
+
+    auto end = std::chrono::high_resolution_clock::now();
+    auto duration = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start);
+
+    std::cout << "After optimization, AddParamToBuf aclTensor spend time: " << duration.count() << " ns" << std::endl;
 }
 
 void AddParamToBuf(aclTensor *tensor)
