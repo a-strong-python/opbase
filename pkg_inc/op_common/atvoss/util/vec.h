@@ -208,6 +208,20 @@ struct Abs : public ElemwiseUnaryOP<T, T> {
 };
 
 template <class R, class T, int roundMode>
+struct Abs2 : public ElemwiseUnaryOP<R, T> {
+    __aicore__ inline Abs2(LocalTensor<R>& dst, LocalTensor<T>& src, const uint32_t& count)
+    {
+#ifdef __CCE_AICORE__
+        AscendC::Abs2(dst, src, static_cast<AscendC::RoundMode>(roundMode), count);
+#endif
+    }
+    __aicore__ inline Abs2(R& dst, T& scalar, int count)
+    {
+        dst = static_cast<R>(scalar);
+    }
+};
+
+template <class R, class T, int roundMode>
 struct Cast : public ElemwiseUnaryOP<R, T> {
     __aicore__ inline Cast(LocalTensor<R>& dst, LocalTensor<T>& src, const uint32_t& count)
     {
