@@ -1119,6 +1119,7 @@ public:
         uint64_t addrOffset = 0;
         for (int32_t i = axis; i < Dim; i += CONST2) {
             addrOffset += this->iterAddr_[i].start * tiling_->dstStride[i];
+            addrOffset += this->iterAddr_[i].sliceStart * tiling_->sliceShape[i];
         }
 
         SliceView<CONST2> newView;
