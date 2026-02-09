@@ -10,97 +10,569 @@
 
 /*!
  * \file broadcast_tiling.h
- * \brief atvoss broadcast template tiling 
+ * \brief atvoss broadcast template tiling
  */
 #ifndef BROADCAST_TILING_H_
 #define BROADCAST_TILING_H_
 
 #include "broadcast_tiling_base.h"
 #include "broadcast_tiling_noncontiguous.h"
-
+#include "op_common/log/log.h"
 
 namespace Ops {
-namespace Base
-{
-
-OPBASE_API uint64_t GetBlockSplitFactor(BroadcastTilingData &broadcastTilingData, ubSplitInfo &ubInfo, uint64_t maxElemNum);
-
-OPBASE_API ge::graphStatus DoBrodcastTiling(
-	const BroadcastTilingParams& broadcastTilingParams, BroadcastTilingData& broadcastTilingData);
-
-OPBASE_API ge::graphStatus BroadcastTiling(
-	const BroadcastTilingParams& broadcastTilingParams, BroadcastTilingData& broadcastTilingData);
-
-OPBASE_API ge::graphStatus DoDimensionCollapse(
-	const BroadcastTilingParams& broadcastTilingParams, BroadcastTilingData& broadcastTilingData);
-
-OPBASE_API ge::graphStatus NonContiguousDimensionCollapse(
-    const std::vector<gert::Shape>& inShapes, const std::vector<gert::Stride>& inStrides, const gert::Shape& outShapes,
-    std::vector<std::vector<int64_t>>& dims, std::vector<std::vector<int64_t>>& strides);
-
-OPBASE_API ge::graphStatus DimensionCollapse(
-	const std::vector<gert::Shape>& inShapes, const gert::Shape& outShapes, std::vector<std::vector<int64_t>>& dims,
-	std::vector<std::vector<int64_t>>& strides);
-
-OPBASE_API ge::graphStatus IsTensorContiguous(const gert::Shape& viewShape, const gert::Stride* viewStride, bool& isContiguous);
+namespace Base {
 
 const gert::Shape g_vec_1_shape = {1};
 /**
  * Ensure that the returned shape is non-scalar.
  * When the dim num of shape is 0, this shape is considered to express a scalar.
- * This function returns the original shape when it receives a non-scalar shape, 
+ * This function returns the original shape when it receives a non-scalar shape,
  * and returns the vector shape that returns a {1} when it receives a scalar shape
  * @param in_shape input shape
  * @return non-scalar shape
  */
-inline const gert::Shape &EnsureNotScalar(const gert::Shape &in_shape) {
-  if (in_shape.IsScalar()) {
-    return g_vec_1_shape;
-  }
-  return in_shape;
+inline const gert::Shape& EnsureNotScalar(const gert::Shape& in_shape)
+{
+    if (in_shape.IsScalar()) {
+        return g_vec_1_shape;
+    }
+    return in_shape;
+}
+
+static uint64_t GetBlockSplitFactor(BroadcastTilingData& broadcastTilingData, ubSplitInfo& ubInfo, uint64_t maxElemNum)
+{
+    // 做ub切分
+    uint64_t curProduct = 1;
+    uint64_t ubSplitAxes = 0;
+    bool flag = true;
+    for (int64_t i = broadcastTilingData.dims.back().size() - 1; i >= 0; i--) {
+        curProduct *= broadcastTilingData.dims.back()[i];
+        if (curProduct > maxElemNum) {
+            curProduct = curProduct / broadcastTilingData.dims.back()[i];
+            ubSplitAxes = i;
+            flag = false;
+            break;
+        }
+    }
+    // 全部能放下，则去掉第一个维度
+    if (flag) {
+        curProduct = curProduct / broadcastTilingData.dims.back()[0];
+    }
+
+    uint32_t ubFormer = 0; // 表示当前切分轴的切分因子
+    if (broadcastTilingData.dims.back().size() == 1) {
+        ubFormer = maxElemNum;
+    } else {
+        ubFormer = maxElemNum / curProduct;
+    }
+
+    uint64_t ubOuter = (broadcastTilingData.dims.back()[ubSplitAxes] + ubFormer - 1) / ubFormer;
+    uint64_t ubTail = broadcastTilingData.dims.back()[ubSplitAxes] - (ubOuter - 1) * ubFormer;
+
+    // 计算ub外轴乘积
+    uint64_t fusedProduct = ubOuter;
+    for (uint64_t i = 0; i < ubSplitAxes; i++) {
+        fusedProduct *= broadcastTilingData.dims.back()[i];
+    }
+
+    ubInfo.ubFormer = ubFormer;
+    ubInfo.ubSplitAxis = ubSplitAxes;
+    ubInfo.ubOuter = ubOuter;
+    ubInfo.ubTail = ubTail;
+
+    return fusedProduct;
+}
+
+static ge::graphStatus DoBrodcastTiling(
+    const BroadcastTilingParams& broadcastTilingParams, BroadcastTilingData& broadcastTilingData)
+{
+    uint64_t computeKey = BroadcastGetComputeKey();
+    auto iter = broadcastTilingParams.computeMap.find(computeKey);
+    BroadcastComputeParams computeParams;
+    if (iter != broadcastTilingParams.computeMap.end()) {
+        computeParams = iter->second;
+    } else {
+        OP_LOGE("BroadcastTiling", "can not find computeKey");
+        return ge::GRAPH_FAILED;
+    }
+    OP_CHECK_IF(
+        broadcastTilingParams.ubSize < computeParams.extraSize[0],
+        OP_LOGE("BroadcastTiling", "ubSize is smaller than extra size."), return ge::GRAPH_FAILED);
+
+    // 获取最大存活空间大小
+    uint64_t maxElemNum = BroadcastGetMaxElemNum(broadcastTilingParams.ubSize, computeParams);
+    OP_LOGI(
+        "Broadcast", "Broadcast DoBrodcastTiling. origin maxElemNum: %lu ubSize: %ld", maxElemNum,
+        broadcastTilingParams.ubSize);
+    OP_CHECK_IF(
+        (broadcastTilingParams.ubSize <= 0), OP_LOGE("BroadcastTiling", "ubSize can not be 0"),
+        return ge::GRAPH_FAILED);
+    OP_CHECK_IF(
+        (broadcastTilingParams.coreNum <= 0), OP_LOGE("BroadcastTiling", "coreNum can not be 0"),
+        return ge::GRAPH_FAILED);
+    OP_CHECK_IF((maxElemNum == 0), OP_LOGE("BroadcastTiling", "maxElemNum can not be 0"), return ge::GRAPH_FAILED);
+
+    ubSplitInfo ubInfo;
+    uint64_t fusedProduct = GetBlockSplitFactor(broadcastTilingData, ubInfo, maxElemNum);
+    uint64_t blockFormer = (fusedProduct + broadcastTilingParams.coreNum - 1) / broadcastTilingParams.coreNum;
+    uint64_t blockNum = (fusedProduct + blockFormer - 1) / blockFormer;
+
+    // 当preferMultiCore为true且当前使用的核数少于总核数，尝试降低UB分块以充分利用更多核心
+    if (broadcastTilingParams.preferMultiCore && blockNum < static_cast<uint64_t>(broadcastTilingParams.coreNum)) {
+        // dstFusedProduct为尽量切多核时的理想多核切分因子
+        uint64_t dstFusedProduct = blockFormer * broadcastTilingParams.coreNum;
+        uint64_t tmpFusedProduct = fusedProduct;
+        while (tmpFusedProduct < dstFusedProduct) {
+            maxElemNum = maxElemNum - CACHE_LINE;
+            if (maxElemNum <= CACHE_LINE_512) {
+                break;
+            }
+            tmpFusedProduct = GetBlockSplitFactor(broadcastTilingData, ubInfo, maxElemNum);
+        }
+        // 计算最终调整后的多核切分因子
+        maxElemNum = (maxElemNum + CACHE_LINE + CACHE_LINE - 1) / CACHE_LINE * CACHE_LINE;
+        fusedProduct = GetBlockSplitFactor(broadcastTilingData, ubInfo, maxElemNum);
+        // 更新blockFormer和blockNum
+        blockFormer = (fusedProduct + broadcastTilingParams.coreNum - 1) / broadcastTilingParams.coreNum;
+        blockNum = (fusedProduct + blockFormer - 1) / blockFormer;
+    }
+
+    uint64_t blockTail = fusedProduct - (blockNum - 1) * blockFormer;
+    uint64_t dimProductBeforeUbInner = fusedProduct;
+    OP_LOGI(
+        "Broadcast", "Broadcast DoBrodcastTiling. maxElemNum: %lu fusedProduct: %lu ubFormer: %ld ", maxElemNum,
+        fusedProduct, ubInfo.ubFormer);
+
+    broadcastTilingData.ubSplitAxis = ubInfo.ubSplitAxis;
+    broadcastTilingData.ubFormer = ubInfo.ubFormer;
+    broadcastTilingData.ubOuter = ubInfo.ubOuter;
+    broadcastTilingData.ubTail = ubInfo.ubTail;
+
+    broadcastTilingData.blockFormer = blockFormer;
+    broadcastTilingData.blockNum = blockNum;
+    broadcastTilingData.blockTail = blockTail;
+    broadcastTilingData.dimProductBeforeUbInner = dimProductBeforeUbInner;
+    broadcastTilingData.elemNum = maxElemNum;
+
+    uint64_t scheduleKey = BroadcastGetScheduleKey(broadcastTilingData.shapeLen - broadcastTilingData.ubSplitAxis);
+    broadcastTilingData.innerKey = computeKey * BROADCAST_COMPUTE_KEY_OFFSET + scheduleKey;
+    return ge::GRAPH_SUCCESS;
+}
+
+static ge::graphStatus BroadcastTiling(
+    const BroadcastTilingParams& broadcastTilingParams, BroadcastTilingData& broadcastTilingData)
+{
+    auto status = DoDimensionCollapse(broadcastTilingParams, broadcastTilingData);
+    if (status != ge::GRAPH_SUCCESS) {
+        OP_LOGE("BroadcastTiling", "dimension collapse failed");
+        return ge::GRAPH_FAILED;
+    }
+
+    status = DoBrodcastTiling(broadcastTilingParams, broadcastTilingData);
+    if (status != ge::GRAPH_SUCCESS) {
+        OP_LOGE("BroadcastTiling", "inner broadcast tiling failed");
+        return ge::GRAPH_FAILED;
+    }
+    return ge::GRAPH_SUCCESS;
+}
+
+static ge::graphStatus DoDimensionCollapse(
+    const BroadcastTilingParams& broadcastTilingParams, BroadcastTilingData& broadcastTilingData)
+{
+    std::vector<std::vector<int64_t>> dims;
+    std::vector<std::vector<int64_t>> strides;
+    ge::graphStatus status = ge::GRAPH_SUCCESS;
+    if (broadcastTilingParams.inputAllContiguous) {
+        status = DimensionCollapse(broadcastTilingParams.inShape, broadcastTilingParams.outShape, dims, strides);
+    } else {
+        status = NonContiguousDimensionCollapse(
+            broadcastTilingParams.inShape, broadcastTilingParams.inStride, broadcastTilingParams.outShape, dims,
+            strides);
+    }
+    if (status != ge::GRAPH_SUCCESS) {
+        return ge::GRAPH_FAILED;
+    }
+    broadcastTilingData.shapeLen = dims.back().size();
+    OP_CHECK_IF(
+        (broadcastTilingData.shapeLen > static_cast<int64_t>(BROADCAST_MAX_DIMS)),
+        OP_LOGE("BroadcastTiling", "broadcast can't support dim size greater than 8."), return ge::GRAPH_FAILED);
+
+    broadcastTilingData.dims = dims;
+    broadcastTilingData.strides = strides;
+
+    return ge::GRAPH_SUCCESS;
+}
+
+static ge::graphStatus NonContiguousDimensionCollapse(
+    const std::vector<gert::Shape>& inShapes, const std::vector<gert::Stride>& inStrides, const gert::Shape& outShapes,
+    std::vector<std::vector<int64_t>>& dims, std::vector<std::vector<int64_t>>& strides)
+{
+    // 获取输出shape的轴数量，并封装输出shape
+    uint64_t maxDim = outShapes.GetDimNum();
+    std::vector<int64_t> outputShapes;
+    for (uint64_t i = 0; i < outShapes.GetDimNum(); i++) {
+        outputShapes.push_back(outShapes.GetDim(i));
+    }
+
+    // 获取输入shape的轴数量，并封装输入shape
+    // 对维度不足输出shape的输入进行补维操作
+    // 对维度不足输出shape对应stride进行补维操作
+    std::vector<std::vector<int64_t>> inputShapes;
+    std::vector<std::vector<int64_t>> inputStrides;
+    std::vector<int64_t> emptyStride;
+    for (uint64_t i = 0; i < inShapes.size(); i++) {
+        uint64_t inputDim = inShapes[i].GetDimNum();
+        uint64_t strideDim = inStrides[i].GetDimNum();
+        if (maxDim < inputDim) {
+            OP_LOGE("BroadcastTiling", "The %lu input's dim num is not same with output's dim num", i);
+            return ge::GRAPH_FAILED;
+        }
+        int64_t diff = maxDim - inputDim;
+        std::vector<int64_t> tmpShape(diff, 1);
+        std::vector<int64_t> tmpStride(diff, 0);
+        for (uint64_t j = 0; j < inputDim; j++) {
+            tmpShape.push_back(inShapes[i].GetDim(j));
+            if (strideDim != 0) {
+                tmpStride.push_back(inStrides[i].GetStride(j));
+            }
+        }
+        inputShapes.push_back(tmpShape);
+        if (strideDim != 0) {
+            inputStrides.push_back(tmpStride);
+        } else {
+            inputStrides.push_back(emptyStride);
+        }
+    }
+
+    // 设置默认flag大小跟第一个输入大小一致，并初始化为0
+    std::vector<int64_t> flags(inputShapes[0].size(), 0);
+    // 遍历所有输入的所有维度，校验轴的合法性。
+    // 将某个输入的brc轴对应的二进制位置设置为1
+    for (uint64_t i = 0; i < inputShapes[0].size(); ++i) {
+        int64_t flag = 0;
+        for (uint64_t j = 0; j < inputShapes.size(); ++j) {
+            flag <<= 1;
+            if (inputShapes[j][i] != 1 && inputShapes[j][i] != outputShapes[i]) {
+                OP_LOGE("BroadcastTiling", "The %lu input's dim index(%lu) is not same with out, and not 1", j, i);
+                return ge::GRAPH_FAILED;
+            }
+            if (inputShapes[j][i] <= 0) {
+                OP_LOGE("BroadcastTiling", "The %lu input's dim index(%lu) must be a positive number", j, i);
+                return ge::GRAPH_FAILED;
+            }
+            if (inputShapes[j][i] == 1) {
+                flag++;
+            }
+        }
+        flags[i] = flag;
+    }
+
+    // 根据输入shape和stride，判断每个轴是不是都连续
+    std::vector<bool> isAxesContiguous;
+    for (int64_t i = 0; i < maxDim; ++i) {
+        bool isAxisContiguous = false;
+        isAxesContiguous.push_back(isAxisContiguous);
+    }
+
+    // 做输入shape合轴逻辑
+    // 遍历所有的输入，遍历所有的轴
+    // 1.如果所有输入的相邻两根轴大小都一样，则可以合轴。
+    // 2.如果所有输入输出都是1，则可以合轴
+    int64_t target = (1 << inputShapes.size()) - 1;
+    for (uint64_t i = 0; i < inputShapes.size(); i++) {
+        int64_t prevValue = inputShapes[i][0];
+        int64_t prevFlag = flags[0];
+        bool isTensorContiguous = inStrides[i].GetDimNum() == 0;
+        std::vector<int64_t> tmp{prevValue};
+        for (uint64_t j = 1; j < inputShapes[i].size(); j++) {
+            int64_t curValue = inputShapes[i][j];
+            int64_t curFlag = flags[j];
+            // 场景1 或者 场景2
+            bool isValid = (prevFlag == curFlag) || (prevFlag == target && outputShapes[j - 1] == 1);
+            if (isValid && isAxesContiguous[j - 1]) {
+                int64_t product = curValue * tmp.back();
+                tmp.pop_back();
+                tmp.push_back(product);
+                prevFlag = curFlag;
+                // shape合轴，对应stride置为-1，后续将-1的stride消除即为合轴后对应的strides
+                if (!isTensorContiguous) {
+                    inputStrides[i][j - 1] = -1;
+                }
+                continue;
+            }
+            // 当前维度为全1，且输出也为1，可以直接合轴，跳过处理
+            if (curFlag == target && outputShapes[j] == 1) {
+                // shape合轴，对应stride置为-1，后续将-1的stride消除即为合轴后对应的strides
+                if (!isTensorContiguous) {
+                    inputStrides[i][j] = -1;
+                }
+                continue;
+            }
+            prevFlag = curFlag;
+            tmp.push_back(curValue);
+        }
+        dims.push_back(tmp);
+    }
+
+    // 做输出shape合轴逻辑
+    int64_t prevValue = outputShapes[0];
+    int64_t prevFlag = flags[0];
+    std::vector<int64_t> outputDims{prevValue};
+    for (uint64_t j = 1; j < outputShapes.size(); j++) {
+        int64_t curValue = outputShapes[j];
+        int64_t curFlag = flags[j];
+        bool isValid = (prevFlag == curFlag) || (prevFlag == target && outputShapes[j - 1] == 1);
+        if (isValid && isAxesContiguous[j - 1]) {
+            int64_t product = curValue * outputDims.back();
+            outputDims.pop_back();
+            outputDims.push_back(product);
+            prevFlag = curFlag;
+            continue;
+        }
+        // 输出一定是连续
+        if (curFlag == target && outputShapes[j] == 1) {
+            continue;
+        }
+        prevFlag = curFlag;
+        outputDims.push_back(curValue);
+    }
+    dims.push_back(outputDims);
+
+    // 计算stride信息
+    for (uint64_t i = 0; i < dims.size(); i++) {
+        std::vector<int64_t> tmp;
+        int64_t base = 1;
+        for (int64_t j = dims[i].size() - 1; j >= 0; j--) {
+            if (dims[i][j] == 1 && i != dims.size() - 1 && dims[dims.size() - 1][j] != 1) {
+                tmp.push_back(0);
+            } else {
+                tmp.push_back(base);
+                base *= dims[i][j];
+            }
+        }
+        std::reverse(tmp.begin(), tmp.end());
+        strides.push_back(tmp);
+    }
+    // 非连续stride刷入strides中
+    for (uint64_t i = 0; i < inputStrides.size(); i++) {
+        if (inputStrides[i].size() != 0) {
+            std::vector<int64_t> newStride;
+            for (uint64_t j = 0; j < inputStrides[i].size(); j++) {
+                if (inputStrides[i][j] >= 0) {
+                    newStride.push_back(inputStrides[i][j]);
+                }
+            }
+            strides[i] = newStride;
+        }
+    }
+
+    // brc轴的stride设置为0
+    for (uint64_t i = 0; i < (dims.size() - 1); i++) {
+        for (uint64_t j = 0; j < dims[i].size(); j++) {
+            if (dims[i][j] == 1 && dims[dims.size() - 1][j] != 1) {
+                strides[i][j] = 0;
+            }
+        }
+    }
+
+    return ge::GRAPH_SUCCESS;
+}
+
+static ge::graphStatus DimensionCollapse(
+    const std::vector<gert::Shape>& inShapes, const gert::Shape& outShapes, std::vector<std::vector<int64_t>>& dims,
+    std::vector<std::vector<int64_t>>& strides)
+{
+    // 获取输出shape的轴数量，并封装输出shape
+    uint64_t maxDim = outShapes.GetDimNum();
+    std::vector<int64_t> outputShapes;
+    for (uint64_t i = 0; i < outShapes.GetDimNum(); i++) {
+        outputShapes.push_back(outShapes.GetDim(i));
+    }
+
+    // 获取输入shape的轴数量，并封装输入shape
+    // 对维度不足输出shape的输入进行补维操作
+    std::vector<std::vector<int64_t>> inputShapes;
+    for (uint64_t i = 0; i < inShapes.size(); i++) {
+        uint64_t inputDim = inShapes[i].GetDimNum();
+        if (maxDim < inputDim) {
+            OP_LOGE("BroadcastTiling", "The %lu input's dim num is not same with output's dim num", i);
+            return ge::GRAPH_FAILED;
+        }
+        int64_t diff = maxDim - inputDim;
+        std::vector<int64_t> tmp(diff, 1);
+        for (uint64_t j = 0; j < inputDim; j++) {
+            tmp.push_back(inShapes[i].GetDim(j));
+        }
+        inputShapes.push_back(tmp);
+    }
+
+    // 设置默认flag大小跟第一个输入大小一致，并初始化为0
+    std::vector<int64_t> flags(inputShapes[0].size(), 0);
+    // 遍历所有输入的所有维度，校验轴的合法性。
+    // 将某个输入的brc轴对应的二进制位置设置为1
+    for (uint64_t i = 0; i < inputShapes[0].size(); ++i) {
+        int64_t flag = 0;
+        for (uint64_t j = 0; j < inputShapes.size(); ++j) {
+            flag <<= 1;
+            if (inputShapes[j][i] != 1 && inputShapes[j][i] != outputShapes[i]) {
+                OP_LOGE("BroadcastTiling", "The %lu input's dim index(%lu) is not same with out, and not 1", j, i);
+                return ge::GRAPH_FAILED;
+            }
+            if (inputShapes[j][i] <= 0) {
+                OP_LOGE("BroadcastTiling", "The %lu input's dim index(%lu) must be a positive number", j, i);
+                return ge::GRAPH_FAILED;
+            }
+            if (inputShapes[j][i] == 1) {
+                flag++;
+            }
+        }
+        flags[i] = flag;
+    }
+
+    // 做输入shape合轴逻辑
+    // 遍历所有的输入，遍历所有的轴
+    // 1.如果所有输入的相邻两根轴大小都一样，则可以合轴。
+    // 2.如果所有输入输出都是1，则可以合轴
+    int64_t target = (1 << inputShapes.size()) - 1;
+    for (uint64_t i = 0; i < inputShapes.size(); i++) {
+        int64_t prevValue = inputShapes[i][0];
+        int64_t prevFlag = flags[0];
+        std::vector<int64_t> tmp{prevValue};
+        for (uint64_t j = 1; j < inputShapes[i].size(); j++) {
+            int64_t curValue = inputShapes[i][j];
+            int64_t curFlag = flags[j];
+            bool isValid = (prevFlag == curFlag) || (prevFlag == target && outputShapes[j - 1] == 1);
+            if (isValid) {
+                int64_t product = curValue * tmp.back();
+                tmp.pop_back();
+                tmp.push_back(product);
+                prevFlag = curFlag;
+                continue;
+            }
+            if (curFlag == target && outputShapes[j] == 1) {
+                continue;
+            }
+            prevFlag = curFlag;
+            tmp.push_back(curValue);
+        }
+        dims.push_back(tmp);
+    }
+
+    // 做输出shape合轴逻辑
+    int64_t prevValue = outputShapes[0];
+    int64_t prevFlag = flags[0];
+    std::vector<int64_t> outputDims{prevValue};
+    for (uint64_t j = 1; j < outputShapes.size(); j++) {
+        int64_t curValue = outputShapes[j];
+        int64_t curFlag = flags[j];
+        bool isValid = (prevFlag == curFlag) || (prevFlag == target && outputShapes[j - 1] == 1);
+        if (isValid) {
+            int64_t product = curValue * outputDims.back();
+            outputDims.pop_back();
+            outputDims.push_back(product);
+            prevFlag = curFlag;
+            continue;
+        }
+        if (curFlag == target && outputShapes[j] == 1) {
+            continue;
+        }
+        prevFlag = curFlag;
+        outputDims.push_back(curValue);
+    }
+    dims.push_back(outputDims);
+
+    // 计算stride信息
+    for (uint64_t i = 0; i < dims.size(); i++) {
+        std::vector<int64_t> tmp;
+        int64_t base = 1;
+        for (int64_t j = dims[i].size() - 1; j >= 0; j--) {
+            if (dims[i][j] == 1 && i != dims.size() - 1 && dims[dims.size() - 1][j] != 1) {
+                tmp.push_back(0);
+            } else {
+                tmp.push_back(base);
+                base *= dims[i][j];
+            }
+        }
+        std::reverse(tmp.begin(), tmp.end());
+        strides.push_back(tmp);
+    }
+    return ge::GRAPH_SUCCESS;
+}
+
+static ge::graphStatus IsTensorContiguous(
+    const gert::Shape& viewShape, const gert::Stride* viewStride, bool& isContiguous)
+{
+    isContiguous = true;
+    OP_CHECK_IF(
+        (viewStride == nullptr), OP_LOGI("BroadcastTiling", "IsContiguous Check viewStride is nullptr."),
+        return ge::GRAPH_SUCCESS);
+    size_t shapeDim = viewShape.GetDimNum();
+    size_t strideDim = viewStride->GetDimNum();
+    if (strideDim == 0) {
+        OP_LOGI("BroadcastTiling", "IsContiguous Check strideDim is 0.");
+        return ge::GRAPH_SUCCESS;
+    }
+    if (shapeDim != strideDim) {
+        OP_LOGE(
+            "BroadcastTiling", "IsContiguous Check ViewShape DimNum %zu != ViewStride DimNum %zu.", shapeDim,
+            strideDim);
+        return ge::GRAPH_FAILED;
+    }
+
+    int64_t validStride = 1;
+    for (int64_t i = shapeDim - 1; i >= 0; i--) {
+        if (viewShape.GetDim(i) == 1) {
+            continue;
+        }
+        if (validStride != viewStride->GetStride(i)) {
+            isContiguous = false;
+            return ge::GRAPH_SUCCESS;
+        }
+        validStride *= viewShape.GetDim(i);
+    }
+    return ge::GRAPH_SUCCESS;
 }
 
 template <typename OpDag>
 class OPBASE_API BroadcastBaseTiling
 {
 public:
-
     /**
      *  构造函数
      * @param context tiling上下文
      * @param kernelType kernel选择的类型，1,NDDMA 2 UB BRC，默认为0，都选择
      */
     explicit BroadcastBaseTiling(
-	gert::TilingContext* context,
+        gert::TilingContext* context,
         uint32_t kernelType = static_cast<uint32_t>(BROADCAST_KERNEL_TYPE::KERNEL_TYPE_BOTH))
         : context_(context), kernelType_(kernelType)
     {}
 
     /**
      *  tiling入口
-	 *  @param extraSize      额外存活空间
-	 *  @param extraBufferNum 额外存活节点
-	 *  @param preferMultiCore 是否优先切多核
+     *  @param extraSize      额外存活空间
+     *  @param extraBufferNum 额外存活节点
+     *  @param preferMultiCore 是否优先切多核
      */
     ge::graphStatus DoTiling(int64_t extraSize = 0, int64_t extraBufferNum = 0, bool preferMultiCore = false)
     {
         OP_LOGI(
-				context_->GetNodeName(),
-				"Broadcast DoTiling. extraSize: %ld extraBufNum: %ld "
-                "Broadcast dag param InputSize is %u, CopyBrcSize is %u, VecBrcSize is %u ",
-                tmpExtraSize, tmpExtraBufferNum, OpDag::InputSize, OpDag::CopyBrcSize, OpDag::VecBrcSize);
+            context_->GetNodeName(),
+            "Broadcast DoTiling. extraSize: %ld extraBufNum: %ld "
+            "Broadcast dag param InputSize is %u, CopyBrcSize is %u, VecBrcSize is %u ",
+            tmpExtraSize, tmpExtraBufferNum, OpDag::InputSize, OpDag::CopyBrcSize, OpDag::VecBrcSize);
 
         tmpExtraSize = extraSize;
         tmpExtraBufferNum = extraBufferNum;
         BroadcastTilingParams broadcastTilingParams;
 
-		// 1. 获取平台信息
+        // 1. 获取平台信息
         auto status = GetPlatformInfo();
         if (status != ge::GRAPH_SUCCESS) {
             OP_LOGE(context_, "Get platform info failed.");
             return ge::GRAPH_FAILED;
         }
-        
+
         // 2. 获取原始输入输出shape信息
         status = GetShapeInfo();
         if (status != ge::GRAPH_SUCCESS) {
@@ -109,7 +581,7 @@ public:
         }
 
         BrcPrintShapes(inShapes, "inShapes");
-        BrcPrintShape(outShape, "outShape");
+        OP_LOGI(context_, "outShape: %s", ToString(outShape));
         BrcPrintStrides(inStrides, "inStrides");
 
         broadcastTilingParams.inShape = inShapes;
@@ -135,8 +607,9 @@ public:
         BrcPrintVectors(tilingData.strides, "after DoDimensionCollapse in&out strides");
 
         // 4. 根据轴信息判断是否走onedim分支
-        OP_CHECK_IF((tilingData.dims.back().size() == 0),
-                    OP_LOGE(context_->GetNodeName(), "tensor check is empty, check failed"), return ge::GRAPH_FAILED);
+        OP_CHECK_IF(
+            (tilingData.dims.back().size() == 0),
+            OP_LOGE(context_->GetNodeName(), "tensor check is empty, check failed"), return ge::GRAPH_FAILED);
         if (tilingData.dims.back().size() == 1 && broadcastTilingParams.inputAllContiguous) {
             if constexpr ((OpDag::InputSize + OpDag::OutputSize <= MAX_IN_OUT_ARGS_NUMBER) && OpDag::VarSize <= 0) {
                 status = DoOneDimOpTilingAdvance();
@@ -147,8 +620,7 @@ public:
             status = DoBroadcastOpTiling(broadcastTilingParams);
         } else {
             if constexpr (OpDag::VecBrcSize > 0) {
-                OP_LOGE(
-                    context_, "Do broadcast tiling failed, VecBrc noncontigunous not supported.");
+                OP_LOGE(context_, "Do broadcast tiling failed, VecBrc noncontigunous not supported.");
                 return ge::GRAPH_FAILED;
             }
             status = DoNonContiguousBroadcastOpTiling(broadcastTilingParams);
@@ -169,7 +641,7 @@ public:
 
     /**
      *  提供给算子获取schMode的接口
-     * @return schMode 
+     * @return schMode
      */
     uint64_t GetSchMode()
     {
@@ -205,10 +677,13 @@ public:
      */
     ge::graphStatus SetOpInputStorageShapes(const std::vector<gert::Shape>& opInputStorageShapes)
     {
-        OP_CHECK_IF((opInputStorageShapes.size() <= 0),
-                    OP_LOGE(context_->GetNodeName(),"The size of the parameter opInputStorageShapes for the method "
-                            "SetOpInputStorageShapes must be greater than 0."),
-                    return ge::GRAPH_FAILED);
+        OP_CHECK_IF(
+            (opInputStorageShapes.size() <= 0),
+            OP_LOGE(
+                context_->GetNodeName(),
+                "The size of the parameter opInputStorageShapes for the method "
+                "SetOpInputStorageShapes must be greater than 0."),
+            return ge::GRAPH_FAILED);
         OP_LOGI(context_->GetNodeName(), "Size of opInputStorageShapes is %zu", opInputStorageShapes.size());
         inShapes = opInputStorageShapes;
 
@@ -229,12 +704,12 @@ private:
             coreNum = compileInfoPtr->coreNum;
             ubSize = compileInfoPtr->ubSize;
 
-            OP_CHECK_IF((coreNum == 0), 
-                        OP_LOGE(context_->GetNodeName(), "compileInfo core num check is 0, check failed"),
-                        return ge::GRAPH_FAILED);
-            OP_CHECK_IF((ubSize == 0),
-                        OP_LOGE(context_->GetNodeName(), "compileInfo ubSize check is 0, check failed"),
-                        return ge::GRAPH_FAILED);
+            OP_CHECK_IF(
+                (coreNum == 0), OP_LOGE(context_->GetNodeName(), "compileInfo core num check is 0, check failed"),
+                return ge::GRAPH_FAILED);
+            OP_CHECK_IF(
+                (ubSize == 0), OP_LOGE(context_->GetNodeName(), "compileInfo ubSize check is 0, check failed"),
+                return ge::GRAPH_FAILED);
         } else {
             auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfo);
             coreNum = ascendcPlatform.GetCoreNumAiv();
@@ -242,12 +717,12 @@ private:
             ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSizePlatForm);
             ubSize = ubSizePlatForm;
 
-            OP_CHECK_IF((coreNum == 0),
-                        OP_LOGE(context_->GetNodeName(), "ascendcPlatform core num check is 0, check failed"),
-                        return ge::GRAPH_FAILED);
-            OP_CHECK_IF((ubSize == 0),
-                        OP_LOGE(context_->GetNodeName(), "ascendcPlatform ubSize check is 0, check failed"),
-                        return ge::GRAPH_FAILED);
+            OP_CHECK_IF(
+                (coreNum == 0), OP_LOGE(context_->GetNodeName(), "ascendcPlatform core num check is 0, check failed"),
+                return ge::GRAPH_FAILED);
+            OP_CHECK_IF(
+                (ubSize == 0), OP_LOGE(context_->GetNodeName(), "ascendcPlatform ubSize check is 0, check failed"),
+                return ge::GRAPH_FAILED);
         }
 
         OP_LOGI(context_->GetNodeName(), "Broadcast GetPlatformInfo ubSize is %lu, coreNum is %lu", ubSize, coreNum);
@@ -275,8 +750,7 @@ private:
                 IsTensorContiguous(inputStorageShape->GetShape(), context_->GetInputStride(i), isInContiguous);
             OP_CHECK_IF(
                 (inCheckRet != ge::GRAPH_SUCCESS),
-                OP_LOGE(
-                    context_->GetNodeName(), "check input %lu IsTensorContiguous failed", i),
+                OP_LOGE(context_->GetNodeName(), "check input %lu IsTensorContiguous failed", i),
                 return ge::GRAPH_FAILED);
             if (!isInContiguous) {
                 inShapes.push_back(inputStorageShape->GetShape());
@@ -437,8 +911,8 @@ private:
      *  2. 该输入不可以是last brc节点
      *  3. 该输入不可以是纯搬运节点
      *  4. 该输入满足尾轴字节数大于等于nddma dcache的一半
-     * @return 
-     */    
+     * @return
+     */
     bool IsBigNLastBrc()
     {
         for (uint64_t i = 0; i < tilingData.strides.size() - 1; i++) {
@@ -448,7 +922,7 @@ private:
             if (tilingData.strides[i].back() == 0) { // 该输入最后一个轴为broadcast轴
                 continue;
             }
-        
+
             int64_t broadcastIdx = -1;
             // 检查该输入除尾轴之外，是否存在broadcast轴
             for (uint64_t j = 0; j < tilingData.strides[i].size() - 1; j++) {
@@ -478,7 +952,7 @@ private:
      *  3. 如果没有CopyInBrc节点，则走nddma
      *  4. 如果是nlastBig场景，则走ub brc
      *  5. 如果是B8 B16，并且尾轴对齐场景则走ub brc
-     * @return 
+     * @return
      */
     bool IsUbBroadcast()
     {
@@ -539,9 +1013,9 @@ private:
     {
         brcBaseTilingData = context_->GetTilingData<BroadcastBaseTilingData<OpDag>>();
 
-        OP_CHECK_IF((brcBaseTilingData == nullptr),
-                        OP_LOGE(context_->GetNodeName(), "Get brcBaseTilingData from GE context failed"),
-                        return ge::GRAPH_FAILED);
+        OP_CHECK_IF(
+            (brcBaseTilingData == nullptr),
+            OP_LOGE(context_->GetNodeName(), "Get brcBaseTilingData from GE context failed"), return ge::GRAPH_FAILED);
         // 1、判断ubbrc用到 2、设置copyIn参数用到
         GetCopyInBrcPosList();
 
@@ -558,7 +1032,7 @@ private:
         params.bufferDivisor = {(bufferNum + tmpExtraBufferNum) * params.maxDtypeBits};
         broadcastTilingParams.computeMap = {{1, params}};
 
-        auto status = DoBrodcastTiling(broadcastTilingParams, tilingData);          
+        auto status = DoBrodcastTiling(broadcastTilingParams, tilingData);
         if (status != ge::GRAPH_SUCCESS) {
             OP_LOGE(context_, "Do broadcast tiling failed.");
             return ge::GRAPH_FAILED;
@@ -601,19 +1075,20 @@ private:
         }
         return transposedStride && othersContiguous;
     }
-    
+
     // 如果是隐式的broadcast场景，走兜底模版
-    bool isBroadcastTo(std::vector<int64_t> dims, std::vector<int64_t> strides) {
+    bool isBroadcastTo(std::vector<int64_t> dims, std::vector<int64_t> strides)
+    {
         for (size_t i = 0; i < dims.size(); i++) {
-            if (dims[i] != 1 && strides[i] == 0){
+            if (dims[i] != 1 && strides[i] == 0) {
                 return true;
             }
         }
         return false;
     }
 
-    // 
-    ge::graphStatus isBroadcastTemplateNonContiguousSupport(bool& isSupported, bool& isLastTranspose, bool& isLastAxisBrc)
+    ge::graphStatus isBroadcastTemplateNonContiguousSupport(
+        bool& isSupported, bool& isLastTranspose, bool& isLastAxisBrc)
     {
         isSupported = true;
         isLastTranspose = false;
@@ -625,8 +1100,7 @@ private:
 
             OP_CHECK_IF(
                 (shapeDim != strideDim),
-                OP_LOGE(
-                    context_->GetNodeName(), "shapeDim %lu != strideDim %lu", shapeDim, strideDim),
+                OP_LOGE(context_->GetNodeName(), "shapeDim %lu != strideDim %lu", shapeDim, strideDim),
                 return ge::GRAPH_FAILED);
 
             // DimNum为0 表示连续场景
@@ -691,7 +1165,7 @@ private:
             isSupported = false;
             return ge::GRAPH_SUCCESS;
         }
-        
+
         // nlast场景不支持尾轴非连续（尾轴stride大于1）
         if (isLastTranspose == false && isLastAxisContigunous == false) {
             isSupported = false;
@@ -769,8 +1243,7 @@ private:
 
         OP_CHECK_IF(
             (brcLastTransposeTilingData == nullptr),
-            OP_LOGE(
-                context_->GetNodeName(), "Get brcLastTransposeTilingData from GE context failed"),
+            OP_LOGE(context_->GetNodeName(), "Get brcLastTransposeTilingData from GE context failed"),
             return ge::GRAPH_FAILED);
         int64_t bufferNum = GetBufferNum(false);
 
@@ -807,13 +1280,12 @@ private:
 
         OP_CHECK_IF(
             (brcNLastTransposeTilingData == nullptr),
-            OP_LOGE(
-                context_->GetNodeName(), "Get brcNLastTransposeTilingData from GE context failed"),
+            OP_LOGE(context_->GetNodeName(), "Get brcNLastTransposeTilingData from GE context failed"),
             return ge::GRAPH_FAILED);
 
         // 1、判断ubbrc用到 2、设置copyIn参数用到
         GetCopyInBrcPosList();
-        bool isUbBroadcast = isLastAxisBrc ?  false : IsUbBroadcast();
+        bool isUbBroadcast = isLastAxisBrc ? false : IsUbBroadcast();
         int64_t bufferNum = GetBufferNum(isUbBroadcast);
 
         BroadcastComputeParams params;
@@ -826,8 +1298,7 @@ private:
         auto status = DoBroadcastTilingNLastTranspose<OpDag, BroadcastNlastTransposeTilingData<OpDag>>(
             broadcastTilingParams, brcNLastTransposeTilingData, tilingData, isUbBroadcast);
         OP_CHECK_IF(
-            (status != ge::GRAPH_SUCCESS),
-            OP_LOGE(context_->GetNodeName(), "DoBroadcastTilingNLastTranspose failed"),
+            (status != ge::GRAPH_SUCCESS), OP_LOGE(context_->GetNodeName(), "DoBroadcastTilingNLastTranspose failed"),
             return ge::GRAPH_FAILED);
 
         schMode = isUbBroadcast ? SCH_MODE_NONCONTIGUOUS_NLAST_TRANSPOSE_UB_BRC :
@@ -866,16 +1337,14 @@ private:
     {
         OP_CHECK_IF(
             (aliveNum == 0),
-            OP_LOGE(
-                context_->GetNodeName(), "aliveNum check is 0, check failed, aliveNum is %d", aliveNum),
+            OP_LOGE(context_->GetNodeName(), "aliveNum check is 0, check failed, aliveNum is %d", aliveNum),
             return ge::GRAPH_FAILED);
 
         // 先分ub，再分核
         // 开DB，CACHE_LINE 对齐
         const uint32_t dTypeSize = OpDag::MaxDtypeBytes;
         OP_CHECK_IF(
-            (dTypeSize == 0),
-            OP_LOGE(context_->GetNodeName(), "OpDag::MaxDtypeBytes check is 0, check failed"),
+            (dTypeSize == 0), OP_LOGE(context_->GetNodeName(), "OpDag::MaxDtypeBytes check is 0, check failed"),
             return ge::GRAPH_FAILED);
 
         OP_LOGI(
@@ -910,21 +1379,24 @@ private:
 
         return ge::GRAPH_SUCCESS;
     }
+
     ge::graphStatus DoOneDimFormerTiling(int32_t aliveNum)
     {
-        OP_CHECK_IF((aliveNum == 0),
-                    OP_LOGE(context_->GetNodeName(), "aliveNum check is 0, check failed, aliveNum is %d", aliveNum),
-                    return ge::GRAPH_FAILED);
+        OP_CHECK_IF(
+            (aliveNum == 0),
+            OP_LOGE(context_->GetNodeName(), "aliveNum check is 0, check failed, aliveNum is %d", aliveNum),
+            return ge::GRAPH_FAILED);
 
         const uint32_t dTypeSize = OpDag::MaxDtypeBytes;
-        OP_CHECK_IF((tilingData.dims.back().size() == 0),
-                    OP_LOGE(context_->GetNodeName(), "tilingData.dims.back check is empty, check failed"),
-                    return ge::GRAPH_FAILED);
+        OP_CHECK_IF(
+            (tilingData.dims.back().size() == 0),
+            OP_LOGE(context_->GetNodeName(), "tilingData.dims.back check is empty, check failed"),
+            return ge::GRAPH_FAILED);
 
         int64_t dimLength = tilingData.dims.back()[0];
-        OP_CHECK_IF((dimLength == 0),
-                    OP_LOGE(context_->GetNodeName(), "dimLength is zero, check failed"),
-                    return ge::GRAPH_FAILED);
+        OP_CHECK_IF(
+            (dimLength == 0), OP_LOGE(context_->GetNodeName(), "dimLength is zero, check failed"),
+            return ge::GRAPH_FAILED);
 
         // 为方便kernel计算，减少kernel scalar，对于整除无尾场景，也认为有个整数的尾块
         int64_t ubFormer = brcOneDimTilingData->ubFormer;
@@ -939,7 +1411,7 @@ private:
         // 如果blockNum小于核数一半，则尝试分配到核数的一半
         if (static_cast<uint64_t>(blockNum) < (coreNum / HALF_CORE_NUM_DIVIDE) &&
             (ubFormer * dTypeSize * aliveNum) > PER_CORE_MIN_UB_BYTE) {
-            int64_t dimPerCore = dimLength * 2 / coreNum;  // 1/2 的coreNum进行分配
+            int64_t dimPerCore = dimLength * 2 / coreNum; // 1/2 的coreNum进行分配
             // 向上对齐到128Byte，理论上不会超过原来计算的ubFormer
             int64_t alignDimPerCore =
                 ((((dimPerCore * dTypeSize) + CACHE_LINE - 1) / CACHE_LINE) * CACHE_LINE) / dTypeSize;
@@ -964,13 +1436,14 @@ private:
 
         AdaptOneDimTilingData(blockNum, ubFormer, ubTail, blockFormer, blockTail);
 
-       OP_LOGI(context_->GetNodeName(),
-               "Broadcast one dim do tiling finish. coreNum: %ld CACHE_LINE: %ld "
-               "blockNum: %ld ubFormer: %ld ubTail: %ld blockFormer: %ld blockTail: %ld "
-               "dimLength: %ld, scalarFlag: %d",
-               coreNum, CACHE_LINE, blockNum, ubFormer, ubTail, blockFormer, blockTail, dimLength,
-               brcOneDimTilingData->scalarFlag);
-                
+        OP_LOGI(
+            context_->GetNodeName(),
+            "Broadcast one dim do tiling finish. coreNum: %ld CACHE_LINE: %ld "
+            "blockNum: %ld ubFormer: %ld ubTail: %ld blockFormer: %ld blockTail: %ld "
+            "dimLength: %ld, scalarFlag: %d",
+            coreNum, CACHE_LINE, blockNum, ubFormer, ubTail, blockFormer, blockTail, dimLength,
+            brcOneDimTilingData->scalarFlag);
+
         return ge::GRAPH_SUCCESS;
     }
 
@@ -978,29 +1451,32 @@ private:
     {
         brcOneDimTilingData = context_->GetTilingData<BroadcastOneDimTilingData>();
 
-        OP_CHECK_IF((brcOneDimTilingData == nullptr),
-                    OP_LOGE(context_->GetNodeName(), "Get brcOneDimTilingData from GE context failed"),
-                    return ge::GRAPH_FAILED);
+        OP_CHECK_IF(
+            (brcOneDimTilingData == nullptr),
+            OP_LOGE(context_->GetNodeName(), "Get brcOneDimTilingData from GE context failed"),
+            return ge::GRAPH_FAILED);
 
         int32_t aliveNum = OpDag::template GetBufferNum<true, true>();
         aliveNum = aliveNum + tmpExtraBufferNum;
         int64_t actualUbSize = ubSize - tmpExtraSize;
 
-        OP_CHECK_IF((GetOneDimScalarFlag() == ge::GRAPH_FAILED), 
-                    OP_LOGE(context_->GetNodeName(), "GetOneDimScalarFlag failed"), return ge::GRAPH_FAILED);
+        OP_CHECK_IF(
+            (GetOneDimScalarFlag() == ge::GRAPH_FAILED), OP_LOGE(context_->GetNodeName(), "GetOneDimScalarFlag failed"),
+            return ge::GRAPH_FAILED);
 
-        OP_CHECK_IF((GetOneDimUBFormer(aliveNum, actualUbSize) == ge::GRAPH_FAILED),
-                    OP_LOGE(context_->GetNodeName(), "GetUBFormer failed"), return ge::GRAPH_FAILED);
+        OP_CHECK_IF(
+            (GetOneDimUBFormer(aliveNum, actualUbSize) == ge::GRAPH_FAILED),
+            OP_LOGE(context_->GetNodeName(), "GetUBFormer failed"), return ge::GRAPH_FAILED);
 
-        OP_CHECK_IF((DoOneDimFormerTiling(aliveNum) == ge::GRAPH_FAILED),
-                    OP_LOGE(context_->GetNodeName(), "DoOneDimFormerTiling failed"), return ge::GRAPH_FAILED);
+        OP_CHECK_IF(
+            (DoOneDimFormerTiling(aliveNum) == ge::GRAPH_FAILED),
+            OP_LOGE(context_->GetNodeName(), "DoOneDimFormerTiling failed"), return ge::GRAPH_FAILED);
 
         schMode = SCH_MODE_ONE_DIM;
         context_->SetBlockDim(brcOneDimTilingData->blockNum);
 
         return ge::GRAPH_SUCCESS;
     }
-
 
     ge::graphStatus GetOneDimScalarFlagAdvance()
     {
@@ -1011,26 +1487,27 @@ private:
             scalarFlag = scalarFlag + input_index;
         }
         brcOneDimTilingDataAdvance->scalarFlag = scalarFlag;
-        
+
         return ge::GRAPH_SUCCESS;
     }
-    
+
     ge::graphStatus GetOneDimUBFormerAdvance(int32_t aliveNum, int64_t actualUbSize)
     {
-        OP_CHECK_IF((aliveNum == 0),
-                        OP_LOGE(context_->GetNodeName(), "aliveNum check is 0, check failed, aliveNum is %d", aliveNum),
-                        return ge::GRAPH_FAILED);
+        OP_CHECK_IF(
+            (aliveNum == 0),
+            OP_LOGE(context_->GetNodeName(), "aliveNum check is 0, check failed, aliveNum is %d", aliveNum),
+            return ge::GRAPH_FAILED);
 
         // 先分ub，再分核
         // 开DB，CACHE_LINE 对齐
         const uint32_t dTypeSize = OpDag::MaxDtypeBytes;
-        OP_CHECK_IF((dTypeSize == 0),
-                        OP_LOGE(context_->GetNodeName(), "OpDag::MaxDtypeBytes check is 0, check failed"),
-                        return ge::GRAPH_FAILED);
-       
-        OP_LOGI(context_->GetNodeName(),
-                "Broadcast GetOneDimUBFormerAdvance. aliveNum: %d dTypeSize: %u ",
-                aliveNum, dTypeSize);
+        OP_CHECK_IF(
+            (dTypeSize == 0), OP_LOGE(context_->GetNodeName(), "OpDag::MaxDtypeBytes check is 0, check failed"),
+            return ge::GRAPH_FAILED);
+
+        OP_LOGI(
+            context_->GetNodeName(), "Broadcast GetOneDimUBFormerAdvance. aliveNum: %d dTypeSize: %u ", aliveNum,
+            dTypeSize);
 
         int64_t ubFormerByte = actualUbSize / aliveNum;
         int64_t ubFormerByteFloorAlign = (ubFormerByte / CACHE_LINE_512) * CACHE_LINE_512;
@@ -1038,50 +1515,54 @@ private:
         OP_CHECK_IF(
             (brcOneDimTilingDataAdvance->tileNum == 0),
             OP_LOGE(
-                context_->GetNodeName(), "ub size or CACHE_LINE_512 check failed. actualUbSize: %ld CACHE_LINE_512: %ld dTypeSize: %u",
+                context_->GetNodeName(),
+                "ub size or CACHE_LINE_512 check failed. actualUbSize: %ld CACHE_LINE_512: %ld dTypeSize: %u",
                 actualUbSize, CACHE_LINE_512, dTypeSize),
             return ge::GRAPH_FAILED);
 
-        OP_LOGI(context_->GetNodeName(),
-                "Broadcast GetOneDimUBFormerAdvance finish. tileNum is: %d ",
-                brcOneDimTilingDataAdvance->tileNum);
+        OP_LOGI(
+            context_->GetNodeName(), "Broadcast GetOneDimUBFormerAdvance finish. tileNum is: %d ",
+            brcOneDimTilingDataAdvance->tileNum);
         return ge::GRAPH_SUCCESS;
     }
 
     ge::graphStatus DoOneDimFormerTilingAdvance()
     {
-        OP_LOGI(context_->GetNodeName(),
-                "Broadcast DoOneDimFormerTilingAdvance. tilingData.dims.back().size is: %zu ",
-                tilingData.dims.back().size());
+        OP_LOGI(
+            context_->GetNodeName(), "Broadcast DoOneDimFormerTilingAdvance. tilingData.dims.back().size is: %zu ",
+            tilingData.dims.back().size());
         const uint32_t inputDTypeSize = OpDag::MinDtypeBytes;
         const uint32_t dTypeSize = OpDag::MaxDtypeBytes;
-        OP_CHECK_IF((tilingData.dims.back().size() == 0),
-                        OP_LOGE(context_->GetNodeName(), "tilingData.dims.back check is empty, check failed"),
-                        return ge::GRAPH_FAILED);
+        OP_CHECK_IF(
+            (tilingData.dims.back().size() == 0),
+            OP_LOGE(context_->GetNodeName(), "tilingData.dims.back check is empty, check failed"),
+            return ge::GRAPH_FAILED);
 
         uint64_t dimLength = tilingData.dims.back()[0];
-        OP_CHECK_IF((dimLength == 0),
-                        OP_LOGE(context_->GetNodeName(), "dimLength is zero, check failed"),
-                        return ge::GRAPH_FAILED);
+        OP_CHECK_IF(
+            (dimLength == 0), OP_LOGE(context_->GetNodeName(), "dimLength is zero, check failed"),
+            return ge::GRAPH_FAILED);
 
         int32_t tileNum = brcOneDimTilingDataAdvance->tileNum;
         uint64_t blockNum = coreNum;
         int32_t inputcacheLineNum = CACHE_LINE_512 / inputDTypeSize;
         int32_t cacheLineNum = CACHE_LINE_512 / dTypeSize;
-        OP_LOGI(context_->GetNodeName(),
-                "Broadcast DoOneDimFormerTilingAdvance begin. blockNum: %lu, inputDTypeSize: %u, inputcacheLineNum %d, cacheLineNum %d, dimLength %lu",
-                blockNum, inputDTypeSize, inputcacheLineNum, cacheLineNum, dimLength);
+        OP_LOGI(
+            context_->GetNodeName(),
+            "Broadcast DoOneDimFormerTilingAdvance begin. blockNum: %lu, inputDTypeSize: %u, inputcacheLineNum %d, "
+            "cacheLineNum %d, dimLength %lu",
+            blockNum, inputDTypeSize, inputcacheLineNum, cacheLineNum, dimLength);
         if (coreNum * inputcacheLineNum > dimLength) {
             // 如果dimLength不足 coreNum * 512, 则减少核数。
             tileNum = inputcacheLineNum;
-        } else if (coreNum * tileNum  > dimLength) {
+        } else if (coreNum * tileNum > dimLength) {
             // 如果dimLength不足 coreNum * tileNum, 则减少tileNum
             tileNum = (dimLength / blockNum) / cacheLineNum * cacheLineNum;
         }
 
         // 重新计算分核参数
-        uint64_t  ubOuter = (dimLength + tileNum - 1) / tileNum;
-        uint64_t  blockFormer = (ubOuter + coreNum - 1) / coreNum;
+        uint64_t ubOuter = (dimLength + tileNum - 1) / tileNum;
+        uint64_t blockFormer = (ubOuter + coreNum - 1) / coreNum;
         // 将核数再减少一半，减少核启动开销，并使能核内doublebuffer流水
         if (blockFormer == 1) {
             blockFormer = DB_LOOP;
@@ -1092,11 +1573,12 @@ private:
         brcOneDimTilingDataAdvance->blockNum = blockNum;
         brcOneDimTilingDataAdvance->dimLen = dimLength;
 
-       OP_LOGI(context_->GetNodeName(),
-                "Broadcast one dim advance do tiling finish. coreNum: %ld, CACHE_LINE: %ld, "
-                "tileNum: %d, blockNum: %lu, dimLength: %ld, scalarFlag: %d",
-                coreNum, CACHE_LINE_512, tileNum, blockNum, dimLength, brcOneDimTilingDataAdvance->scalarFlag);
-                
+        OP_LOGI(
+            context_->GetNodeName(),
+            "Broadcast one dim advance do tiling finish. coreNum: %ld, CACHE_LINE: %ld, "
+            "tileNum: %d, blockNum: %lu, dimLength: %ld, scalarFlag: %d",
+            coreNum, CACHE_LINE_512, tileNum, blockNum, dimLength, brcOneDimTilingDataAdvance->scalarFlag);
+
         return ge::GRAPH_SUCCESS;
     }
 
@@ -1104,32 +1586,32 @@ private:
     {
         brcOneDimTilingDataAdvance = context_->GetTilingData<BroadcastOneDimTilingDataAdvance>();
 
-        OP_CHECK_IF((brcOneDimTilingDataAdvance == nullptr),
-                        OP_LOGE(context_->GetNodeName(), "Get brcOneDimTilingDataAdvance from GE context failed"),
-                        return ge::GRAPH_FAILED);
+        OP_CHECK_IF(
+            (brcOneDimTilingDataAdvance == nullptr),
+            OP_LOGE(context_->GetNodeName(), "Get brcOneDimTilingDataAdvance from GE context failed"),
+            return ge::GRAPH_FAILED);
 
         int32_t aliveNum = OpDag::template GetBufferNum<true, true>();
         aliveNum = aliveNum + tmpExtraBufferNum;
         int64_t actualUbSize = ubSize - tmpExtraSize;
 
-        OP_CHECK_IF((GetOneDimScalarFlagAdvance() == ge::GRAPH_FAILED),
-                        OP_LOGE(context_->GetNodeName(), "GetOneDimScalarFlag failed"),
-                        return ge::GRAPH_FAILED);
+        OP_CHECK_IF(
+            (GetOneDimScalarFlagAdvance() == ge::GRAPH_FAILED),
+            OP_LOGE(context_->GetNodeName(), "GetOneDimScalarFlag failed"), return ge::GRAPH_FAILED);
 
-        OP_CHECK_IF((GetOneDimUBFormerAdvance(aliveNum, actualUbSize) == ge::GRAPH_FAILED),
-                        OP_LOGE(context_->GetNodeName(), "GetUBFormer failed"),
-                        return ge::GRAPH_FAILED);
+        OP_CHECK_IF(
+            (GetOneDimUBFormerAdvance(aliveNum, actualUbSize) == ge::GRAPH_FAILED),
+            OP_LOGE(context_->GetNodeName(), "GetUBFormer failed"), return ge::GRAPH_FAILED);
 
-        OP_CHECK_IF((DoOneDimFormerTilingAdvance() == ge::GRAPH_FAILED),
-                        OP_LOGE(context_->GetNodeName(), "DoOneDimFormerTiling failed"),
-                        return ge::GRAPH_FAILED);
+        OP_CHECK_IF(
+            (DoOneDimFormerTilingAdvance() == ge::GRAPH_FAILED),
+            OP_LOGE(context_->GetNodeName(), "DoOneDimFormerTiling failed"), return ge::GRAPH_FAILED);
 
         schMode = SCH_MODE_ONE_DIM_ADVANCE;
         context_->SetBlockDim(brcOneDimTilingDataAdvance->blockNum);
 
         return ge::GRAPH_SUCCESS;
     }
-
 
     gert::TilingContext* context_{nullptr};
     uint64_t coreNum{0};
@@ -1141,7 +1623,6 @@ private:
     gert::Shape outShape;
     gert::Stride outStride;
     BroadcastTilingData tilingData;
-    
 
     uint64_t schMode;
     uint32_t offset = 0;
@@ -1155,13 +1636,13 @@ private:
 
     // kernelType default both:0  nddma:1  ub_brc: 2
     uint32_t kernelType_ = 0;
-    int64_t tmpExtraSize = 0; 
-    int64_t tmpExtraBufferNum = 0; 
+    int64_t tmpExtraSize = 0;
+    int64_t tmpExtraBufferNum = 0;
     std::set<int64_t> copyInBrcPos;
     std::set<ge::DataType> ubBroadcastDtypes = {ge::DT_INT8, ge::DT_UINT8, ge::DT_FLOAT16,
                                                 ge::DT_BF16, ge::DT_INT16, ge::DT_UINT16};
 };
 
-}  // namespace Base
+} // namespace Base
 } // namespace Ops
-#endif  // BROADCAST_TILING_H_
+#endif // BROADCAST_TILING_H_

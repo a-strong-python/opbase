@@ -17,10 +17,14 @@
 #define OP_COMMON_OP_HOST_UTIL_SHAPE_UTIL_H
 
 #include "exe_graph/runtime/shape.h"
+#include "op_common/log/log.h"
 #include "op_common/op_host/util/opbase_export.h"
 
 namespace Ops {
 namespace Base {
+constexpr int64_t UNKNOWN_RANK_DIM_VALUE = -2LL;
+constexpr int64_t UNKNOWN_DIM_VALUE = -1LL;
+
 template <typename T1, typename T2>
 bool CheckAxisBounds(const T1 dimNum, const T2 axis)
 {
@@ -33,13 +37,37 @@ bool CheckAxisBounds(const T1 dimNum, const T2 axis)
     return static_cast<int64_t>(axis) >= minimumNum && static_cast<int64_t>(axis) <= maximumNum;
 }
 
-OPBASE_API void SetUnknownRank(gert::Shape &shape);
+static void SetUnknownRank(gert::Shape &shape)
+{
+    shape.SetDimNum(0);
+    shape.AppendDim(UNKNOWN_RANK_DIM_VALUE);
+}
 
-OPBASE_API bool IsUnknownRank(const gert::Shape &shape);
+static bool IsUnknownRank(const gert::Shape &shape)
+{
+    return shape.GetDimNum() == 1 && shape.GetDim(0) == UNKNOWN_RANK_DIM_VALUE;
+}
 
-OPBASE_API void SetUnknownShape(int64_t rank, gert::Shape &shape);
+static void SetUnknownShape(int64_t rank, gert::Shape &shape)
+{
+    OP_CHECK_IF(rank < 0, OP_LOGE("SetUnknownShape", "the rank value is invalid, return unsuccessful"), return);
+    const size_t dimNum = static_cast<size_t>(rank);
+    shape.SetDimNum(dimNum);
+    for (size_t i = 0; i < dimNum; i++) {
+        shape.SetDim(i, UNKNOWN_DIM_VALUE);
+    }
+}
 
-OPBASE_API bool IsUnknownShape(const gert::Shape &shape);
+static bool IsUnknownShape(const gert::Shape &shape)
+{
+    size_t dimNum = shape.GetDimNum();
+    for (size_t i = 0; i < dimNum; i++) {
+        if (shape.GetDim(i) == UNKNOWN_DIM_VALUE) {
+            return true;
+        }
+    }
+    return false;
+}
 }  // namespace Base
 }  // namespace Ops
 #endif  // OP_COMMON_OP_HOST_UTIL_SHAPE_UTIL_H
