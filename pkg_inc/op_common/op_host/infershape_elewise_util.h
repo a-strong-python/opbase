@@ -8,7 +8,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-
 /*!
  * \file infershape_elewise_util.h
  * \brief
@@ -17,14 +16,30 @@
 #define OP_COMMON_OP_HOST_INFERSHAPE_ELEWISE_UTIL_H
 
 #include "exe_graph/runtime/infer_shape_context.h"
-#include "op_common/op_host/util/opbase_export.h"
+#include "op_common/op_host/util/shape_util.h"
+#include "op_common/log/log.h"
 
 namespace Ops {
 namespace Base {
-
+using namespace ge;
 // Do infershape for OP which is single-input single-output and in-shape equal out-shape.
-OPBASE_API ge::graphStatus InferShape4Elewise(gert::InferShapeContext* context);
-}  // namespace Base
+[[maybe_unused]] static ge::graphStatus InferShape4Elewise(gert::InferShapeContext* context)
+{
+    auto inShape = context->GetInputShape(0);
+    OP_CHECK_NULL_WITH_CONTEXT(context, inShape);
+    auto outShape = context->GetOutputShape(0);
+    OP_CHECK_NULL_WITH_CONTEXT(context, outShape);
+
+    if (IsUnknownRank(*inShape)) {
+        OP_LOGD(context->GetNodeName(), "input shape is UnknownRank, set output shape to (-2, )");
+        SetUnknownRank(*outShape);
+        return ge::GRAPH_SUCCESS;
+    }
+
+    *outShape = *inShape;
+    return ge::GRAPH_SUCCESS;
+}
+} // namespace Base
 } // namespace Ops
 
-#endif  // OP_COMMON_OP_HOST_INFERSHAPE_ELEWISE_UTIL_H
+#endif // OP_COMMON_OP_HOST_INFERSHAPE_ELEWISE_UTIL_H
