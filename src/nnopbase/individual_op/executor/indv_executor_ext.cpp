@@ -60,7 +60,7 @@ void PrintInitTime(const  timespec *const tp, const char *const info, const unsi
             time = tp[endIndex].tv_nsec - tp[startIndex].tv_nsec;
         }
     }
-    OP_LOGI("Nnopbase Init time %s : %f us", info, time / 1000.0); // 1000.0 for time us
+    OP_EVENT("Nnopbase Init time %s : %f us", info, time / 1000.0); // 1000.0 for time us
 }
 
 void NnopbaseExecutorClearAttrs(NnopbaseAttrs *attrs)
@@ -681,12 +681,14 @@ void PrintNnopbaseAllTimeStampInfo(NnopbaseExecutor *const executor)
 
 void PrintNnopbaseInitTimeStampInfo()
 {
-    PrintInitTime(gBinCollecter->clollectorTp, "collector init", NnopbaseCollectorTimeIdx::kCollectorInitStart, NnopbaseCollectorTimeIdx::kCollectorInitEnd);
-    PrintInitTime(gBinCollecter->clollectorTp, "get base path", NnopbaseCollectorTimeIdx::kCollectorInitEnd, NnopbaseCollectorTimeIdx::kGetBasePathEnd);
-    PrintInitTime(gBinCollecter->clollectorTp, "load tiling so", NnopbaseCollectorTimeIdx::kGetBasePathEnd, NnopbaseCollectorTimeIdx::kLoadTilingSoEnd);
-    PrintInitTime(gBinCollecter->clollectorTp, "load debug Kernel", NnopbaseCollectorTimeIdx::kLoadTilingSoEnd, NnopbaseCollectorTimeIdx::kLoadDebugKernelEnd);
-    PrintInitTime(gBinCollecter->clollectorTp, "load static Kernel", NnopbaseCollectorTimeIdx::kLoadDebugKernelEnd, NnopbaseCollectorTimeIdx::kLoadStaticKernelEnd);
-    PrintInitTime(gBinCollecter->clollectorTp, "load dynamic Kernel", NnopbaseCollectorTimeIdx::kLoadStaticKernelEnd, NnopbaseCollectorTimeIdx::kLoadDynamicKernelEnd);
+    if (g_nnopbaseSysCfgParams.enableTimeStamp) {
+        PrintInitTime(gBinCollecter->clollectorTp, "collector init", NnopbaseCollectorTimeIdx::kCollectorInitStart, NnopbaseCollectorTimeIdx::kCollectorInitEnd);
+        PrintInitTime(gBinCollecter->clollectorTp, "get base path", NnopbaseCollectorTimeIdx::kCollectorInitEnd, NnopbaseCollectorTimeIdx::kGetBasePathEnd);
+        PrintInitTime(gBinCollecter->clollectorTp, "load tiling so", NnopbaseCollectorTimeIdx::kGetBasePathEnd, NnopbaseCollectorTimeIdx::kLoadTilingSoEnd);
+        PrintInitTime(gBinCollecter->clollectorTp, "load debug Kernel", NnopbaseCollectorTimeIdx::kLoadTilingSoEnd, NnopbaseCollectorTimeIdx::kLoadDebugKernelEnd);
+        PrintInitTime(gBinCollecter->clollectorTp, "load static Kernel", NnopbaseCollectorTimeIdx::kLoadDebugKernelEnd, NnopbaseCollectorTimeIdx::kLoadStaticKernelEnd);
+        PrintInitTime(gBinCollecter->clollectorTp, "load dynamic Kernel", NnopbaseCollectorTimeIdx::kLoadStaticKernelEnd, NnopbaseCollectorTimeIdx::kLoadDynamicKernelEnd);
+    }
 }
 
 aclnnStatus NnopbaseExecutorSetRegInfo(NnopbaseExecutor *executor, const NnopbaseChar *opType)
