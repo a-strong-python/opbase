@@ -10,7 +10,7 @@
 
 /*!
  * \file broadcast_tiling_base.h
- * \brief atvoss broadcast template tiling 
+ * \brief atvoss broadcast template tiling
  */
 #ifndef BROADCAST_TILING_BASE_H_
 #define BROADCAST_TILING_BASE_H_
@@ -21,7 +21,6 @@
 #include "exe_graph/runtime/tiling_context.h"
 #include "tiling/platform/platform_ascendc.h"
 #include "op_common/op_host/util/platform_util.h"
-#include "op_common/op_host/util/opbase_export.h"
 
 namespace Ops {
 namespace Base {
@@ -53,24 +52,38 @@ constexpr int64_t DB_LOOP = 2;
 constexpr uint64_t DIM_TWO = 2;
 constexpr uint64_t DIM_THREE = 3;
 constexpr int64_t SINGLE_CORE_SIZE_LIMIT = 8 * 1024;
+static constexpr int64_t BROADCAST_REPEAT_BYTES = 256;
+static constexpr uint64_t BROADCAST_COMPUTE_KEY = 1;
+static constexpr uint64_t MAX_NDDMA_DIM = 5;
+static constexpr uint64_t SCHEDULE_KEY_1 = 100;
+static constexpr uint64_t SCHEDULE_KEY_2 = 1100;
+static constexpr int64_t DEFAULT_SCHEMODE = 1;
 
 static constexpr uint32_t BLOCK_LENGTH = 32;
 static constexpr uint64_t BROADCAST_COMPUTE_KEY_OFFSET = 1000000;
 
-enum class BROADCAST_BITS_SIZE { BITS1_SIZE = 1, BITS8_SIZE = 8, BITS16_SIZE = 16, BITS32_SIZE = 32, BITS64_SIZE = 64 };
-enum class BROADCAST_KERNEL_TYPE : uint32_t {
+enum class BROADCAST_BITS_SIZE
+{
+    BITS1_SIZE = 1,
+    BITS8_SIZE = 8,
+    BITS16_SIZE = 16,
+    BITS32_SIZE = 32,
+    BITS64_SIZE = 64
+};
+enum class BROADCAST_KERNEL_TYPE : uint32_t
+{
     KERNEL_TYPE_BOTH = 0,
     KERNEL_TYPE_NDDMA = 1,
     KERNEL_TYPE_UB_BROADCAST = 2,
 };
 /**
  * @brief 计算图中用于做tiling计算的信息
- *  
+ *
  * - maxDtypeBits  单位bit 计算图中的最大Dtype bit数，用于计算切分块大小
  * - minDtypeBits  单位bit 计算图中的最小Dtype bit数，用于计算对齐点
  * - extraSize     单位byte 计算图需要的额外空间大小
  * - bufferDivisor 存活节点大小
-*/
+ */
 struct BroadcastComputeParams {
     int64_t maxDtypeBits;
     int64_t minDtypeBits;
@@ -85,7 +98,7 @@ struct BroadcastComputeParams {
  * - outShape 输出shape大小
  * - ubSize ub空间大小
  * - computeMap 不同数据类型对应的compute参数
-*/
+ */
 struct BroadcastTilingParams {
     int64_t coreNum;
     std::vector<gert::Shape> inShape;
@@ -103,7 +116,7 @@ struct BroadcastTilingParams {
  * - isAscendC 是否走Acendc分支标记
  * - coreNum 核数大小
  * - ubSize ub空间大小
-*/
+ */
 struct BroadcastCompileInfo {
     // std::shared_ptr<AutoTilingCompileInfo> dslCompileInfo;
     bool isAscendC{false};
@@ -127,7 +140,7 @@ struct BroadcastCompileInfo {
  * - blockTail 多核切分尾块大小
  * - dimProductBeforeUbInner ub切分外所有轴乘积，计算偏移用
  * - elemNum 存活空间大小
-*/
+ */
 struct BroadcastTilingData {
     std::vector<std::vector<int64_t>> dims;
     std::vector<std::vector<int64_t>> strides;
@@ -160,22 +173,107 @@ struct ubSplitInfo {
     int64_t ubTailLastAxis = 0;
 };
 
-OPBASE_API void BrcPrintShape(const gert::Shape& shape, const std::string& prefix);
+static std::string StrideToString(const gert::Stride& stride)
+{
+    std::ostringstream oss;
+    oss << "[";
+    for (size_t i = 0; i < stride.GetDimNum(); ++i) {
+        if (i > 0)
+            oss << ", ";
+        oss << stride.GetStride(i);
+    }
+    oss << "]";
+    return oss.str();
+}
 
-OPBASE_API void BrcPrintShapes(const std::vector<gert::Shape>& shapes, const std::string& prefix);
+static std::string VectorToString(const std::vector<int64_t>& dims)
+{
+    std::ostringstream oss;
+    oss << "[";
+    for (size_t i = 0; i < dims.size(); ++i) {
+        if (i > 0)
+            oss << ", ";
+        oss << dims[i];
+    }
+    oss << "]";
+    return oss.str();
+}
 
-OPBASE_API void BrcPrintStride(const gert::Stride& stride, const std::string& prefix);
+[[maybe_unused]] static void BrcPrintShape(const gert::Shape& shape, const std::string& prefix)
+{
+    std::string shapeStr = ToString(shape);
+    OP_LOGI("BroadcastTiling", "%s: %s", prefix.c_str(), shapeStr.c_str());
+}
 
-OPBASE_API void BrcPrintStrides(const std::vector<gert::Stride>& strides, const std::string& prefix);
+[[maybe_unused]] static void BrcPrintShapes(const std::vector<gert::Shape>& shapes, const std::string& prefix)
+{
+    OP_LOGI("BroadcastTiling", "%s", prefix.c_str());
+    for (size_t i = 0; i < shapes.size(); ++i) {
+        std::string shapeStr = ToString(shapes[i]);
+        std::ostringstream lineOss;
+        lineOss << "shape[" << i << "]: " << shapeStr;
+        OP_LOGI("BroadcastTiling", "%s", lineOss.str().c_str());
+    }
+}
 
-OPBASE_API void BrcPrintVector(const std::vector<int64_t>& dims, const std::string& prefix);
+[[maybe_unused]] static void BrcPrintStride(const gert::Stride& stride, const std::string& prefix)
+{
+    std::string strideStr = StrideToString(stride);
+    OP_LOGI("BroadcastTiling", "%s: %s", prefix.c_str(), strideStr.c_str());
+}
 
-OPBASE_API void BrcPrintVectors(const std::vector<std::vector<int64_t>>& allDims, const std::string& prefix);
+[[maybe_unused]] static void BrcPrintStrides(const std::vector<gert::Stride>& strides, const std::string& prefix)
+{
+    OP_LOGI("BroadcastTiling", "%s", prefix.c_str());
+    for (size_t i = 0; i < strides.size(); ++i) {
+        std::string strideStr = StrideToString(strides[i]);
+        std::ostringstream lineOss;
+        lineOss << "stride[" << i << "]: " << strideStr;
+        OP_LOGI("BroadcastTiling", "%s", lineOss.str().c_str());
+    }
+}
 
-uint64_t BroadcastGetComputeKey();
-uint64_t BroadcastGetScheduleKey(uint32_t axisInsideUB);
-int64_t BroadcastGetMaxElemNum(int64_t ubSize, const BroadcastComputeParams &computeParams);
+[[maybe_unused]] static void BrcPrintVector(const std::vector<int64_t>& dims, const std::string& prefix)
+{
+    std::string vectorStr = VectorToString(dims);
+    OP_LOGI("BroadcastTiling", "%s: %s", prefix.c_str(), vectorStr.c_str());
+}
 
-}  // namespace Base
+[[maybe_unused]] static void BrcPrintVectors(
+    const std::vector<std::vector<int64_t>>& allDims, const std::string& prefix)
+{
+    OP_LOGI("BroadcastTiling", "%s", prefix.c_str());
+    for (size_t i = 0; i < allDims.size(); ++i) {
+        std::string vectorStr = VectorToString(allDims[i]);
+        std::ostringstream lineOss;
+        lineOss << "vector[" << i << "]: " << vectorStr;
+        OP_LOGI("BroadcastTiling", "%s", lineOss.str().c_str());
+    }
+}
+
+[[maybe_unused]] static uint64_t BroadcastGetComputeKey()
+{
+    return BROADCAST_COMPUTE_KEY;
+}
+
+[[maybe_unused]] static uint64_t BroadcastGetScheduleKey(uint32_t axisInsideUB)
+{
+    if (axisInsideUB <= MAX_NDDMA_DIM) {
+        return SCHEDULE_KEY_1;
+    }
+    return SCHEDULE_KEY_2;
+}
+
+[[maybe_unused]] static int64_t BroadcastGetMaxElemNum(int64_t ubSize, const BroadcastComputeParams& computeParams)
+{
+    int64_t minDtypeBits = computeParams.minDtypeBits;
+    int64_t extraSize = computeParams.extraSize[0];
+    int64_t bufferDivisor = computeParams.bufferDivisor[0];
+    int64_t maxElemNums = (ubSize - extraSize) * BROADCAST_BITS_NUM / bufferDivisor;
+    int64_t alignFactor = BROADCAST_REPEAT_BYTES * BROADCAST_BITS_NUM / minDtypeBits;
+    int64_t maxElemNumAlign = maxElemNums / alignFactor * alignFactor;
+    return maxElemNumAlign;
+}
+} // namespace Base
 } // namespace Ops
-#endif  // BROADCAST_TILING_BASE_H_
+#endif // BROADCAST_TILING_BASE_H_
