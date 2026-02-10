@@ -391,6 +391,7 @@ aclnnStatus RtsArg::AppendHostArg(void *hostData, size_t hostDataSize)
         OP_CHECK((memset_s(GetExtendedTilingBuffer()->Data(), hostDataSize, 0, hostDataSize) == EOK),
             OP_LOGW("Failed to memset."),
             ;);
+        CHECK_RET_CODE(GetExtendedTilingBuffer()->Seek(hostDataSize), "failed to seek buffer, len %zu.", hostDataSize);
     }
 
     placeHolderInfo_.emplace_back(aclrtPlaceHolderInfo{
