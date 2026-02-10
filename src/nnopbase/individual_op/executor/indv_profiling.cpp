@@ -134,6 +134,8 @@ void NnopbaseReportCacheOpInfo(const NnopbaseExecutor *const executor, uint32_t 
             OP_LOGI("Report op [%s] attr info cache: %s.", executor->opType, attrStr.c_str());
             opInfo->attrId = MsprofGetHashId(attrStr.c_str(), attrStr.size());
         }
+    }else {
+        OP_LOGI("level2 Profiling for AclGraph is disabled.");
     }
 
     ret = aclrtCacheLastTaskOpInfo(buffer, totalSize);
