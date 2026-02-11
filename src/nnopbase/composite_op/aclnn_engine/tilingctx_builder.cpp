@@ -48,7 +48,7 @@ constexpr size_t DETERMINISTIC_IDX = 2;
 void TilingCtxHolder::BuildTilingCtx()
 {
     // +1 for compiled info struct
-    size_t tilingCtxSize = sizeof(AsyncAnyValue *) * (MAX_OP_ARG_NUM + TILING_INPUT_OTHER_NUM + tilingOutputNum_) +
+    size_t tilingCtxSize = sizeof(AsyncAnyValue *) * (maxOpArgNum_ + TILING_INPUT_OTHER_NUM + tilingOutputNum_) +
         sizeof(KernelRunContext);
     tilingCtx_ = static_cast<KernelRunContext *>(malloc(tilingCtxSize));
     OP_CHECK(tilingCtx_ != nullptr, OP_LOGE(ACLNN_ERR_INNER, "malloc failed. [%zu]", tilingCtxSize), return );
@@ -60,24 +60,20 @@ void TilingCtxHolder::BuildTilingCtx()
     OP_CHECK(tilingCtxValue_ != nullptr, OP_LOGE(ACLNN_ERR_INNER, "malloc failed. [%zu]", tilingValueSize), return );
     (void)memset_s(tilingCtxValue_, tilingValueSize, 0, tilingValueSize);
 
-    // launch_args|tiling_data
-    size_t tilingDataSize = LAUNCH_ARG_SIZE + MAX_TILING_DATA_SIZE + sizeof(TilingData);
-    ExtendedTilingBuffer *extendedBuffer = new (std::nothrow) ExtendedTilingBuffer();
-    OP_CHECK(extendedBuffer != nullptr, OP_LOGE(ACLNN_ERR_INNER, "malloc failed. [%zu]", sizeof(ExtendedTilingBuffer)),
+    // Use DynamicTilingBuffer to manage LAUNCH_ARG_SIZE and tiling data
+    aclnnStatus res = dynamicBuffer_.Init(MAX_TILING_DATA_SIZE);
+    OP_CHECK(res == ACLNN_SUCCESS, OP_LOGE(ACLNN_ERR_INNER, "failed to init dynamic buffer."),
         return );
-    aclnnStatus res = extendedBuffer->Init(tilingDataSize);
-    OP_CHECK(res == ACLNN_SUCCESS, OP_LOGE(ACLNN_ERR_INNER, "failed to init extended buffer. [%zu]", tilingDataSize),
-        return );
-    tilingData_ = static_cast<TilingData *>(extendedBuffer->Data());
+    tilingData_ = static_cast<TilingData *>(dynamicBuffer_.buffer_->Data());
     OP_CHECK(tilingData_ != nullptr, OP_LOGE(ACLNN_ERR_INNER, "get tiling data is nullptr."), return );
     tilingData_->capacity_ = MAX_TILING_DATA_SIZE;
     tilingData_->data_size_ = 0;
 
     // reserve launch arg space for kernel args when launching.
-    extendedBuffer->Seek(sizeof(TilingData) + LAUNCH_ARG_SIZE);
-    tilingData_->data_ = extendedBuffer->Data();
-    tilingData_->buffer_ = extendedBuffer;
-    OP_LOGI("TilingData: %p, cap: %zu", tilingData_, MAX_TILING_DATA_SIZE);
+    dynamicBuffer_.buffer_->Seek(sizeof(TilingData) + LAUNCH_ARG_SIZE);
+    tilingData_->data_ = dynamicBuffer_.buffer_->Data();
+    tilingData_->buffer_ = dynamicBuffer_.buffer_;
+    OP_LOGI("TilingData: %p, cap: %zu, launchArgSize: %zu", tilingData_, MAX_TILING_DATA_SIZE, dynamicBuffer_.launchArgSize_);
 
     workspaceSizeVec_ = gert::ContinuousVector::Create<size_t>(MAX_WORKSPACE_NUM);
     if (workspaceSizeVec_ == nullptr) {
@@ -99,11 +95,59 @@ void TilingCtxHolder::BuildTilingCtx()
     tilingOutput_.dynUBufSize_ = PtrCastTo<uint32_t>(tilingCtxValue_[kOutputLocalMemorySize].data.inplace);
 }
 
+aclnnStatus TilingCtxHolder::ExpandTilingCtxCapacity(size_t requiredSize)
+{
+    if (requiredSize <= maxOpArgNum_) {
+        return ACLNN_SUCCESS;
+    }
+
+    // Expand with vector-like strategy (double the capacity)
+    size_t newCapacity = maxOpArgNum_;
+    constexpr size_t growthFactor = 2;
+    while (newCapacity < requiredSize) {
+        newCapacity *= growthFactor;
+    }
+
+    auto newCtxSize = sizeof(AsyncAnyValue *) * (newCapacity + TILING_INPUT_OTHER_NUM + tilingOutputNum_) +
+        sizeof(KernelRunContext);
+    void *newCtx = std::malloc(newCtxSize);
+    OP_CHECK(newCtx != nullptr, OP_LOGE(ACLNN_ERR_INNER, "malloc failed. [%zu]", newCtxSize),
+        return ACLNN_ERR_INNER);
+
+    // Copy old data
+    size_t oldCtxSize = sizeof(AsyncAnyValue *) * (maxOpArgNum_ + TILING_INPUT_OTHER_NUM + tilingOutputNum_) +
+        sizeof(KernelRunContext);
+    OP_CHECK(memcpy_s(newCtx, newCtxSize, tilingCtx_, oldCtxSize) == EOK,
+        OP_LOGE(ACLNN_ERR_INNER, "failed to memcpy tilingCtx."),
+        std::free(newCtx);
+        return ACLNN_ERR_INNER);
+
+    // Zero out new portion
+    (void)memset_s(static_cast<uint8_t *>(newCtx) + oldCtxSize, newCtxSize - oldCtxSize, 0, newCtxSize - oldCtxSize);
+
+    std::free(tilingCtx_);
+    tilingCtx_ = static_cast<KernelRunContext *>(newCtx);
+    maxOpArgNum_ = newCapacity;
+    OP_LOGI("Expanded TilingCtxHolder opArg capacity to %zu.", maxOpArgNum_);
+
+    return ACLNN_SUCCESS;
+}
+
 aclnnStatus TilingCtxHolder::UpdateTilingCtx(const KernelContextHolder *kernelCtx,
     const TilingParseCtxHolder *tilingParseCtx)
 {
     CHECK_COND(kernelCtx != nullptr, ACLNN_ERR_RUNTIME_ERROR, "kernelCtx is NULL");
     CHECK_COND(tilingParseCtx != nullptr, ACLNN_ERR_RUNTIME_ERROR, "tilingParseCtx is NULL");
+
+    size_t opInputNum = kernelCtx->inputNum_;
+    size_t opOutputNum = kernelCtx->outputNum_;
+    // + 5 for tiling compile info parsed struct,platform,tilingfunc,deterministic,deterministicLevel
+    size_t tilingInputNum = opInputNum + opOutputNum + TILING_INPUT_OTHER_NUM;
+
+    // Check and expand capacity if needed
+    CHECK_RET_CODE(ExpandTilingCtxCapacity(tilingInputNum + tilingOutputNum_),
+                   "Expand tiling ctx capacity failed.");
+
     // Reset tiling data.
     tilingData_->data_size_ = 0;
     *tilingOutput_.atomicCleanFlag_ = false;
@@ -116,10 +160,6 @@ aclnnStatus TilingCtxHolder::UpdateTilingCtx(const KernelContextHolder *kernelCt
     tilingCtx_->compute_node_info = kernelCtx->computeNodeInfo_;
     tilingCtx_->kernel_extend_info = &kernelCtx->kernelExtendInfo_;
 
-    size_t opInputNum = kernelCtx->inputNum_;
-    size_t opOutputNum = kernelCtx->outputNum_;
-    // + 5 for tiling compile info parsed struct,platform,tilingfunc,deterministic,deterministicLevel
-    size_t tilingInputNum = opInputNum + opOutputNum + TILING_INPUT_OTHER_NUM;
     tilingOutput_.inputNum_ = opInputNum;
     tilingOutput_.outputNum_ = opOutputNum;
 
@@ -156,6 +196,16 @@ aclnnStatus TilingCtxHolder::UpdateTilingCtx(const KernelContextHolder *kernelCt
 aclnnStatus TilingCtxHolder::UpdateTilingCtx(const KernelContextHolder *kernelCtx)
 {
     CHECK_COND(kernelCtx != nullptr, ACLNN_ERR_RUNTIME_ERROR, "kernelCtx is NULL");
+
+    size_t opInputNum = kernelCtx->inputNum_;
+    size_t opOutputNum = kernelCtx->outputNum_;
+    // + 4 for tiling compile info parsed struct,platform,tilingfunc,deterministic
+    size_t tilingInputNum = opInputNum + opOutputNum + TILING_INPUT_OTHER_NUM;
+
+    // Check and expand capacity if needed
+    CHECK_RET_CODE(ExpandTilingCtxCapacity(tilingInputNum + tilingOutputNum_),
+                   "Expand tiling ctx capacity failed.");
+
     // Reset tiling data.
     tilingData_->data_size_ = 0;
     *tilingOutput_.atomicCleanFlag_ = false;
@@ -168,10 +218,6 @@ aclnnStatus TilingCtxHolder::UpdateTilingCtx(const KernelContextHolder *kernelCt
     tilingCtx_->compute_node_info = kernelCtx->computeNodeInfo_;
     tilingCtx_->kernel_extend_info = &kernelCtx->kernelExtendInfo_;
 
-    size_t opInputNum = kernelCtx->inputNum_;
-    size_t opOutputNum = kernelCtx->outputNum_;
-    // + 4 for tiling compile info parsed struct,platform,tilingfunc,deterministic
-    size_t tilingInputNum = opInputNum + opOutputNum + TILING_INPUT_OTHER_NUM;
     tilingOutput_.inputNum_ = opInputNum;
     tilingOutput_.outputNum_ = opOutputNum;
 
@@ -196,7 +242,7 @@ TilingCtxHolder::~TilingCtxHolder()
 {
     FREE(tilingCtx_);
     FREE(tilingCtxValue_);
-    delete (tilingData_->buffer_);
+    // dynamicBuffer_ destructor handles cleanup of buffer_
 }
 } // namespace internal
 } // namespace op

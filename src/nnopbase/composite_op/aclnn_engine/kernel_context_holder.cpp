@@ -18,26 +18,32 @@ namespace op::internal {
 
 void KernelContextHolder::BuildComputeNodeInfo()
 {
-    computeNodeInfoSize_ = sizeof(ComputeNodeInfo)
-        + sizeof(AnchorInstanceInfo) * MAX_OP_ARG_NUM
-        + sizeof(CompileTimeTensorDesc) * MAX_OP_ARG_NUM
-        + sizeof(RuntimeAttrsDef) + ATTR_CAPACITY;
-    computeNodeInfo_ = static_cast<ComputeNodeInfo *>(malloc(computeNodeInfoSize_));
-    if (computeNodeInfo_ == nullptr) {
+    dynamicInfo_.computeNodeInfoSize_ = sizeof(ComputeNodeInfo)
+        + sizeof(AnchorInstanceInfo) * dynamicInfo_.maxOpArgNum_
+        + sizeof(CompileTimeTensorDesc) * dynamicInfo_.maxOpArgNum_
+        + sizeof(RuntimeAttrsDef) + dynamicInfo_.attrCapacity_;
+    dynamicInfo_.computeNodeInfo_ = static_cast<ComputeNodeInfo *>(malloc(dynamicInfo_.computeNodeInfoSize_));
+    if (dynamicInfo_.computeNodeInfo_ == nullptr) {
         return;
     }
-    (void)memset_s(computeNodeInfo_, computeNodeInfoSize_, 0, computeNodeInfoSize_);
-    anchorInfo_ = PtrCastTo<AnchorInstanceInfo>(&computeNodeInfo_->place_holder);
+    (void)memset_s(dynamicInfo_.computeNodeInfo_, dynamicInfo_.computeNodeInfoSize_, 0, dynamicInfo_.computeNodeInfoSize_);
+    dynamicInfo_.anchorInfo_ = PtrCastTo<AnchorInstanceInfo>(&dynamicInfo_.computeNodeInfo_->place_holder);
+    // Set other pointers
+    dynamicInfo_.compileDesc_ = PtrCastTo<CompileTimeTensorDesc>(dynamicInfo_.anchorInfo_ + dynamicInfo_.maxOpArgNum_);
+    size_t attrOffset = sizeof(CompileTimeTensorDesc) * dynamicInfo_.maxOpArgNum_;
+    dynamicInfo_.attrDef_ = PtrCastTo<RuntimeAttrsDef>(PtrShift(dynamicInfo_.compileDesc_, attrOffset));
+    dynamicInfo_.attrDataStart_ = PtrCastTo<uint8_t>(dynamicInfo_.attrDef_ + 1);
+    dynamicInfo_.outputAnchorInfo_ = PtrCastTo<AnchorInstanceInfo>(dynamicInfo_.attrDataStart_ + dynamicInfo_.attrCapacity_);
 }
 
 void KernelContextHolder::BuildOpInOutArg()
 {
-    size_t sz = sizeof(AsyncAnyValue) * MAX_OP_ARG_NUM;
-    opInArg_ = static_cast<AsyncAnyValue *>(malloc(sz));
-    if (opInArg_ == nullptr) {
+    size_t sz = sizeof(AsyncAnyValue) * dynamicInfo_.maxOpArgNum_;
+    dynamicInfo_.opInArg_ = static_cast<AsyncAnyValue *>(malloc(sz));
+    if (dynamicInfo_.opInArg_ == nullptr) {
         return;
     }
-    (void)memset_s(opInArg_, sz, 0, sz);
+    (void)memset_s(dynamicInfo_.opInArg_, sz, 0, sz);
 }
 
 void KernelContextHolder::UpdateKernelExtendInfo(const char *kernelType, const char *kernelName)
@@ -48,18 +54,22 @@ void KernelContextHolder::UpdateKernelExtendInfo(const char *kernelType, const c
 
 void KernelContextHolder::UpdateCompileDescOffset(size_t irInputNum)
 {
-    compileDesc_ = PtrCastTo<CompileTimeTensorDesc>(anchorInfo_ + irInputNum);
+    dynamicInfo_.compileDesc_ = PtrCastTo<CompileTimeTensorDesc>(dynamicInfo_.anchorInfo_ + irInputNum);
+    compileDesc_ = dynamicInfo_.compileDesc_;
 }
 
 void KernelContextHolder::UpdateAttrDefOffset(size_t inoutNum, size_t attrNum)
 {
     size_t attrOffset = sizeof(CompileTimeTensorDesc) * inoutNum;
-    attrDef_ = PtrCastTo<RuntimeAttrsDef>(PtrShift(compileDesc_, attrOffset));
-    attrDef_->attr_num = attrNum;
-    attrDataStart_ = PtrCastTo<uint8_t>(attrDef_ + 1) + sizeof(size_t) * attrNum;
+    dynamicInfo_.attrDef_ = PtrCastTo<RuntimeAttrsDef>(PtrShift(dynamicInfo_.compileDesc_, attrOffset));
+    dynamicInfo_.attrDef_->attr_num = attrNum;
+    dynamicInfo_.attrDataStart_ = PtrCastTo<uint8_t>(dynamicInfo_.attrDef_ + 1) + sizeof(size_t) * attrNum;
+    // Update public member pointers
+    attrDef_ = dynamicInfo_.attrDef_;
+    attrDataStart_ = dynamicInfo_.attrDataStart_;
 #ifdef DEBUG
     OP_LOGD("Adjust attr offset. [%zu]. inout num %zu. attr num: %zu,  %zu",
-            attrOffset, inoutNum, attrNum, PtrOffset(computeNodeInfo_, attrDef_));
+            attrOffset, inoutNum, attrNum, PtrOffset(dynamicInfo_.computeNodeInfo_, dynamicInfo_.attrDef_));
 #endif
 }
 
@@ -68,8 +78,8 @@ aclnnStatus KernelContextHolder::UpdateInputArg(size_t idx, const aclTensor *ten
     if (tensor == nullptr) {
         // Caution: RT2.0 seems not support null op input in the middle or op args
         OP_LOGI("Update Input Arg Tensor is NULL: [%zu]", idx);
-        anchorInfo_[idx].instance_start_ = inputNum_;
-        anchorInfo_[idx].instantiation_num_ = 0;
+        dynamicInfo_.anchorInfo_[idx].instance_start_ = inputNum_;
+        dynamicInfo_.anchorInfo_[idx].instantiation_num_ = 0;
         return ACLNN_SUCCESS;
     }
 
@@ -83,16 +93,23 @@ aclnnStatus KernelContextHolder::UpdateInputArg(size_t idx, const aclTensor *ten
         }
     }
 #endif
-    if (inputNum_ >= MAX_OP_ARG_NUM) {
-        OP_LOGE(ACLNN_ERR_INNER, "Too many input args, %zu", MAX_OP_ARG_NUM);
-        return ACLNN_ERR_INNER;
+    // Check and expand capacity if needed
+    if (inputNum_ >= dynamicInfo_.maxOpArgNum_) {
+        aclnnStatus ret = dynamicInfo_.ExpandOpArgCapacity(inputNum_ + 1);
+        if (ret != ACLNN_SUCCESS) {
+            OP_LOGE(ACLNN_ERR_INNER, "Too many input args, current %zu, max %zu", inputNum_, dynamicInfo_.maxOpArgNum_);
+            return ACLNN_ERR_INNER;
+        }
+        // Update pointers after expansion
+        opInArg_ = dynamicInfo_.opInArg_;
+        compileDesc_ = dynamicInfo_.compileDesc_;
     }
-    anchorInfo_[idx].instance_start_ = inputNum_;
-    anchorInfo_[idx].instantiation_num_ = 1;
-    compileDesc_[inputNum_].data_type_ = tensor->GetDataType();
-    compileDesc_[inputNum_].storage_format_.SetOriginFormat(tensor->GetOriginalFormat());
-    compileDesc_[inputNum_].storage_format_.SetStorageFormat(tensor->GetStorageFormat());
-    opInArg_[inputNum_].data.pointer = tensor->GetTensor();
+    dynamicInfo_.anchorInfo_[idx].instance_start_ = inputNum_;
+    dynamicInfo_.anchorInfo_[idx].instantiation_num_ = 1;
+    dynamicInfo_.compileDesc_[inputNum_].data_type_ = tensor->GetDataType();
+    dynamicInfo_.compileDesc_[inputNum_].storage_format_.SetOriginFormat(tensor->GetOriginalFormat());
+    dynamicInfo_.compileDesc_[inputNum_].storage_format_.SetStorageFormat(tensor->GetStorageFormat());
+    dynamicInfo_.opInArg_[inputNum_].data.pointer = tensor->GetTensor();
     inputNum_++;
     return ACLNN_SUCCESS;
 }
@@ -101,8 +118,8 @@ aclnnStatus KernelContextHolder::UpdateInputArg(size_t idx, const aclTensorList 
 {
     if (tensorList == nullptr || tensorList->Size() == 0) {
         OP_LOGD("Update Input Arg Tensor List is Null Or Empty");
-        anchorInfo_[idx].instance_start_ = inputNum_;
-        anchorInfo_[idx].instantiation_num_ = 0;
+        dynamicInfo_.anchorInfo_[idx].instance_start_ = inputNum_;
+        dynamicInfo_.anchorInfo_[idx].instantiation_num_ = 0;
         return ACLNN_SUCCESS;
     }
     size_t start = inputNum_;
@@ -114,8 +131,8 @@ aclnnStatus KernelContextHolder::UpdateInputArg(size_t idx, const aclTensorList 
     if (inputNum_ == start) {
         OP_LOGD("Update Input Arg Tensor List contains only NULL tensor");
     }
-    anchorInfo_[idx].instance_start_ = start;
-    anchorInfo_[idx].instantiation_num_ = inputNum_ - start;
+    dynamicInfo_.anchorInfo_[idx].instance_start_ = start;
+    dynamicInfo_.anchorInfo_[idx].instantiation_num_ = inputNum_ - start;
     return ACLNN_SUCCESS;
 }
 
@@ -138,18 +155,25 @@ aclnnStatus KernelContextHolder::UpdateOutputArg(size_t idx, const aclTensor *te
         OP_LOGI("Update Output Arg Tensor List is Null [%zu]", idx);
         return ACLNN_SUCCESS;
     }
-    if (inputNum_ + outputNum_ >= MAX_OP_ARG_NUM) {
-        OP_LOGE(ACLNN_ERR_INNER, "Too many input/output args, allow:%zu. input: %zu, output: %zu",
-                MAX_OP_ARG_NUM, inputNum_, outputNum_);
-        return ACLNN_ERR_INNER;
+    // Check and expand capacity if needed
+    if (inputNum_ + outputNum_ >= dynamicInfo_.maxOpArgNum_) {
+        aclnnStatus ret = dynamicInfo_.ExpandOpArgCapacity(inputNum_ + outputNum_ + 1);
+        if (ret != ACLNN_SUCCESS) {
+            OP_LOGE(ACLNN_ERR_INNER, "Too many input/output args, allow:%zu. input: %zu, output: %zu",
+                    dynamicInfo_.maxOpArgNum_, inputNum_, outputNum_);
+            return ACLNN_ERR_INNER;
+        }
+        // Update pointers after expansion
+        opInArg_ = dynamicInfo_.opInArg_;
+        compileDesc_ = dynamicInfo_.compileDesc_;
     }
 #ifdef DEBUG
     OP_LOGD("Update Output Arg Tensor: [%zu]. %s", idx, tensor->ToString().GetString());
 #endif
-    compileDesc_[inputNum_ + outputNum_].data_type_ = tensor->GetDataType();
-    compileDesc_[inputNum_ + outputNum_].storage_format_.SetOriginFormat(tensor->GetOriginalFormat());
-    compileDesc_[inputNum_ + outputNum_].storage_format_.SetStorageFormat(tensor->GetStorageFormat());
-    opInArg_[inputNum_ + outputNum_].data.pointer = tensor->GetTensor();
+    dynamicInfo_.compileDesc_[inputNum_ + outputNum_].data_type_ = tensor->GetDataType();
+    dynamicInfo_.compileDesc_[inputNum_ + outputNum_].storage_format_.SetOriginFormat(tensor->GetOriginalFormat());
+    dynamicInfo_.compileDesc_[inputNum_ + outputNum_].storage_format_.SetStorageFormat(tensor->GetStorageFormat());
+    dynamicInfo_.opInArg_[inputNum_ + outputNum_].data.pointer = tensor->GetTensor();
     outputNum_++;
     return ACLNN_SUCCESS;
 }
@@ -186,20 +210,20 @@ void KernelContextHolder::UpdateOutputArgIr(size_t idx, const aclTensor *tensor,
     if (tensor == nullptr) {
         // Caution: RT2.0 seems not support null op input in the middle or op args
         OP_LOGD("Update Input Arg Tensor is NULL: [%zu]", idx);
-        outputAnchorInfo_[idx].instance_start_ = seq;
-        outputAnchorInfo_[idx].instantiation_num_ = 0;
+        dynamicInfo_.outputAnchorInfo_[idx].instance_start_ = seq;
+        dynamicInfo_.outputAnchorInfo_[idx].instantiation_num_ = 0;
         return;
     }
-    outputAnchorInfo_[idx].instance_start_ = seq++;
-    outputAnchorInfo_[idx].instantiation_num_ = 1;
+    dynamicInfo_.outputAnchorInfo_[idx].instance_start_ = seq++;
+    dynamicInfo_.outputAnchorInfo_[idx].instantiation_num_ = 1;
 }
 
 void KernelContextHolder::UpdateOutputArgIr(size_t idx, const aclTensorList *tensorList, size_t &seq) const
 {
     if (tensorList == nullptr || tensorList->Size() == 0) {
         OP_LOGD("Update IR Output argList is Null Or Empty");
-        outputAnchorInfo_[idx].instance_start_ = seq;
-        outputAnchorInfo_[idx].instantiation_num_ = 0;
+        dynamicInfo_.outputAnchorInfo_[idx].instance_start_ = seq;
+        dynamicInfo_.outputAnchorInfo_[idx].instantiation_num_ = 0;
         return;
     }
 
@@ -207,8 +231,8 @@ void KernelContextHolder::UpdateOutputArgIr(size_t idx, const aclTensorList *ten
     for (size_t i = 0; i < tensorList->Size(); i++) {
         UpdateOutputArgIr(idx, (*tensorList)[i], seq);
     }
-    outputAnchorInfo_[idx].instance_start_ = start;
-    outputAnchorInfo_[idx].instantiation_num_ = seq - start;
+    dynamicInfo_.outputAnchorInfo_[idx].instance_start_ = start;
+    dynamicInfo_.outputAnchorInfo_[idx].instantiation_num_ = seq - start;
 }
 
 void KernelContextHolder::UpdateOutputArgIr(size_t idx, OpArg &arg, size_t &seq) const
@@ -228,11 +252,11 @@ void KernelContextHolder::UpdateOutputArgIr(size_t idx, OpArg &arg, size_t &seq)
 
 void KernelContextHolder::ResetComputeNodeInfo(const char *opType, size_t irInputNum, size_t irOutputNum)
 {
-    computeNodeInfo_->node_type_ = opType;
-    computeNodeInfo_->node_name_ = opType;
-    computeNodeInfo_->ir_inputs_num_ = irInputNum;
-    computeNodeInfo_->attr_size_ = 0;
-    computeNodeInfo_->ir_outputs_num_ = irOutputNum;
+    dynamicInfo_.computeNodeInfo_->node_type_ = opType;
+    dynamicInfo_.computeNodeInfo_->node_name_ = opType;
+    dynamicInfo_.computeNodeInfo_->ir_inputs_num_ = irInputNum;
+    dynamicInfo_.computeNodeInfo_->attr_size_ = 0;
+    dynamicInfo_.computeNodeInfo_->ir_outputs_num_ = irOutputNum;
     inputNum_ = 0;
     outputNum_ = 0;
     attrNum_ = 0;
@@ -242,16 +266,16 @@ void KernelContextHolder::ResetComputeNodeInfo(const char *opType, size_t irInpu
 
 void KernelContextHolder::FinalizeComputeNodeInfo(size_t attrNum)
 {
-    computeNodeInfo_->inputs_num_ = inputNum_;
-    computeNodeInfo_->outputs_num_ = outputNum_;
+    dynamicInfo_.computeNodeInfo_->inputs_num_ = inputNum_;
+    dynamicInfo_.computeNodeInfo_->outputs_num_ = outputNum_;
     attrNum_ = attrNum;
     UpdateAttrDefOffset(inputNum_ + outputNum_, attrNum_);
 }
 
 KernelContextHolder::~KernelContextHolder()
 {
-    FREE(computeNodeInfo_);
-    FREE(opInArg_);
+    // DynamicComputeNodeInfo destructor handles cleanup
+    // No need to explicitly free here
 }
 
 } // namespace op::internal
