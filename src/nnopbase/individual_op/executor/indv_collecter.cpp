@@ -966,7 +966,7 @@ static aclnnStatus NnopbaseCollecterReadStaticBinJsonInfo(NnopbaseJsonInfo &json
         nnopbase::OpBinaryResourceManager::GetInstance().GetOpBinaryDescByKey(jsonInfo.keys[0].c_str(), binInfo));
     auto &binConfigInfo = std::get<0>(binInfo);
     const auto &binContent = std::get<1>(binInfo);
-    jsonInfo.bin = const_cast<NnopbaseUChar *>(op::internal::PtrCastTo<const NnopbaseUChar>((binContent.content)));
+    jsonInfo.bin = op::internal::PtrCastTo<const NnopbaseUChar>((binContent.content));
     jsonInfo.binLen = binContent.len;
     try {
         const std::string coreType = binConfigInfo["coreType"].get<std::string>();
