@@ -31,7 +31,7 @@ public:
     InferShapeContextHolder &operator=(InferShapeContextHolder &&) = delete;
 
     void BuildInferShapeContext();
-    aclnnStatus UpdateInferShapeContext(const KernelContextHolder *kernelCtx) const;
+    aclnnStatus UpdateInferShapeContext(const KernelContextHolder *kernelCtx);
 
     gert::InferShapeContext *GetInferShapeContext() const
     {
@@ -43,6 +43,7 @@ private:
     AsyncAnyValue *inferShapeValues_{nullptr};
 
     constexpr static size_t inferShapeValueNum_ = 2;
+    size_t maxOpArgNum_{MAX_OP_ARG_NUM};  // current capacity for dynamic expansion
 };
 
 }
