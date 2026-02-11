@@ -8,7 +8,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-
 /*!
  * \file infershape_broadcast_util.h
  * \brief
@@ -18,21 +17,20 @@
 
 #include <stddef.h>
 #include "exe_graph/runtime/infer_shape_context.h"
-#include "op_common/op_host/util/opbase_export.h"
 
 namespace Ops {
 namespace Base {
 
 // Do infershape for OP which is single-input single-output and in-shape equal out-shape.
-OPBASE_API ge::graphStatus InferShape4Broadcast(gert::InferShapeContext* context);
+ge::graphStatus InferShape4Broadcast(gert::InferShapeContext* context);
 
 // Do infershape for OP which is multi-input single-output.
-OPBASE_API ge::graphStatus InferShape4Broadcast(gert::InferShapeContext* context, size_t inputNum);
+ge::graphStatus InferShape4Broadcast(gert::InferShapeContext* context, size_t inputNum);
 
-OPBASE_API bool BroadcastShape(const gert::Shape* in1Shape, const gert::Shape* in2Shape, gert::Shape* outShape);
+bool BroadcastShape(const gert::Shape* in1Shape, const gert::Shape* in2Shape, gert::Shape* outShape);
 
-OPBASE_API bool BroadcastShape(const std::vector<const gert::Shape*>& inShapes, gert::Shape* outShape);
-}  // namespace Base
+bool BroadcastShape(const std::vector<const gert::Shape*>& inShapes, gert::Shape* outShape);
+} // namespace Base
 } // namespace Ops
 
-#endif  // OP_COMMON_OP_HOST_INFERSHAPE_BROADCAST_UTIL_H
+#endif // OP_COMMON_OP_HOST_INFERSHAPE_BROADCAST_UTIL_H

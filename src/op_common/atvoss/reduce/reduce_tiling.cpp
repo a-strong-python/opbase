@@ -54,7 +54,7 @@ static bool CheckAllReduce(gert::TilingContext* context, int32_t outIdx)
 }
 
 static bool CheckIsContiguous(ReduceOpInputParam& opInput)
-{   
+{
     bool isContiguous{false};
     for (size_t i = 0; i < opInput.shape.size(); i++) {
         if (i != opInput.shape.size() - 1) {
@@ -991,9 +991,9 @@ void ReduceOpTiling::SetTilingData(const uint64_t* shape)
     tilingData_->factorRTotalCnt = unitR_.outer;
     tilingData_->groupR = CeilDiv(unitR_.outer, factorRCntPerCore);
     if (tilingData_->groupR > 1) {
-        OP_CHECK_IF(context_->SetScheduleMode(1) != ge::GRAPH_SUCCESS,
-                    OP_LOGE(context_->GetNodeName(), "Failed to set ScheduleMode!"),
-                    return );
+        OP_CHECK_IF(
+            context_->SetScheduleMode(1) != ge::GRAPH_SUCCESS,
+            OP_LOGE(context_->GetNodeName(), "Failed to set ScheduleMode!"), return);
     }
     for (int32_t i = 0; i < MAX_DIM; i++) {
         tilingData_->shape[i] = shape[i];

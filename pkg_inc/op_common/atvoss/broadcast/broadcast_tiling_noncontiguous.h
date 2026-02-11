@@ -19,18 +19,18 @@
 
 namespace Ops {
 namespace Base {
-OPBASE_API uint64_t GetBlockSplitFactorLastTranspose(
+uint64_t GetBlockSplitFactorLastTranspose(
     BroadcastTilingData& broadcastTilingData, ubSplitInfo& ubInfo, uint64_t maxElemNum,
     const BroadcastComputeParams& computeParams);
 
-OPBASE_API ge::graphStatus DoBrodcastTilingLastTranspose(
+ge::graphStatus DoBrodcastTilingLastTranspose(
     const BroadcastTilingParams& broadcastTilingParams, BroadcastTilingData& broadcastTilingData);
 
-OPBASE_API uint64_t GetBlockSplitFactorNLastTranspose(
+uint64_t GetBlockSplitFactorNLastTranspose(
     BroadcastTilingData& broadcastTilingData, ubSplitInfo& ubInfo, uint64_t maxElemNum,
     const BroadcastComputeParams& computeParams, bool isUbBroadcast);
 
-OPBASE_API ge::graphStatus BroadcastTilingNLastTranspose(
+ge::graphStatus BroadcastTilingNLastTranspose(
     const BroadcastTilingParams& broadcastTilingParams, BroadcastTilingData& broadcastTilingData, bool isUbBroadcast);
 
 /**
@@ -243,6 +243,6 @@ ge::graphStatus DoBroadcastTilingNLastTranspose(
 
     return ge::GRAPH_SUCCESS;
 }
-}  // namespace Base
+} // namespace Base
 } // namespace Ops
 #endif // BROADCAST_TILING_NONCONTIGUOUS_H_
