@@ -24,13 +24,10 @@
 #include "op_common/atvoss/reduce/reduce_tiling_data.h"
 #include "op_common/log/log.h"
 #include "op_common/op_host/util/platform_util.h"
-#include "op_common/op_host/util/opbase_export.h"
-#include "register/tilingdata_base.h"
 
 namespace Ops {
 namespace Base {
 using namespace ReduceOpTmpl;
-using namespace optiling;
 
 constexpr uint64_t WORKSPACE_SIZE = 16 * 1024 * 1024; // fixed workspace size for ascendc
 constexpr uint64_t BASIC_BLOCK = 64 * 1024UL;
@@ -150,7 +147,7 @@ std::string VectorToString(const T* s, U size)
  * @param shape
  *  return value, operator input shape
  */
-OPBASE_API ge::graphStatus GetInputStorageShape(gert::TilingContext* context, int32_t idx, std::vector<int64_t>& shape);
+ge::graphStatus GetInputStorageShape(gert::TilingContext* context, int32_t idx, std::vector<int64_t>& shape);
 
 /*
  * \brief get input view shape with input idx
@@ -163,7 +160,7 @@ OPBASE_API ge::graphStatus GetInputStorageShape(gert::TilingContext* context, in
  * @param shape
  *  return value, operator input shape
  */
-OPBASE_API ge::graphStatus GetInputShape(gert::TilingContext* context, int32_t idx, std::vector<int64_t>& shape);
+ge::graphStatus GetInputShape(gert::TilingContext* context, int32_t idx, std::vector<int64_t>& shape);
 
 /*
  * \brief get input stride with input idx
@@ -176,7 +173,7 @@ OPBASE_API ge::graphStatus GetInputShape(gert::TilingContext* context, int32_t i
  * @param dimStrides
  *  return value, operator input dimStrides
  */
-OPBASE_API ge::graphStatus GetInputStride(gert::TilingContext* context, int32_t idx, std::vector<int64_t>& dimStrides);
+ge::graphStatus GetInputStride(gert::TilingContext* context, int32_t idx, std::vector<int64_t>& dimStrides);
 
 /*
  * \brief get input dtype with input idx
@@ -189,7 +186,7 @@ OPBASE_API ge::graphStatus GetInputStride(gert::TilingContext* context, int32_t 
  * @param dtype
  *  return value, operator input dtype
  */
-OPBASE_API ge::graphStatus GetInputDtype(gert::TilingContext* context, int32_t idx, ge::DataType& dtype);
+ge::graphStatus GetInputDtype(gert::TilingContext* context, int32_t idx, ge::DataType& dtype);
 
 /*
  * \brief get operator input param with input idx, if axes idx is not constant input, use this interface
@@ -202,7 +199,7 @@ OPBASE_API ge::graphStatus GetInputDtype(gert::TilingContext* context, int32_t i
  * @param inputIdx
  *  reduce operator input idx
  */
-OPBASE_API ge::graphStatus GetInputParam(gert::TilingContext* context, ReduceOpInputParam& opInput, int32_t inputIdx);
+ge::graphStatus GetInputParam(gert::TilingContext* context, ReduceOpInputParam& opInput, int32_t inputIdx);
 
 /*
  * \brief get operator input param with input idx, if axes idx is constant input, use this interface
@@ -221,11 +218,11 @@ OPBASE_API ge::graphStatus GetInputParam(gert::TilingContext* context, ReduceOpI
  * @param outIdx
  *  reduce operator reduce output idx
  */
-OPBASE_API ge::graphStatus GetInputParam(
+ge::graphStatus GetInputParam(
     gert::TilingContext* context, ReduceOpInputParam& opInput, int32_t inputIdx, int32_t axesIdx, int32_t outIdx);
 } // namespace ReduceOpTmpl
 
-class OPBASE_API ReduceOpTiling
+class ReduceOpTiling
 {
 public:
     /*
@@ -413,15 +410,14 @@ protected:
  *  operator compute graph
  */
 template <class OpDag = void>
-OPBASE_API ge::graphStatus Tiling4ReduceOp(
-    gert::TilingContext* context, ReduceOpInputParam& opInput, ReduceTilingKey& key)
+ge::graphStatus Tiling4ReduceOp(gert::TilingContext* context, ReduceOpInputParam& opInput, ReduceTilingKey& key)
 {
     ReduceOpTiling tiling(context, nullptr, nullptr);
     return tiling.DoTiling<OpDag>(opInput, key);
 }
 
 template <class OpDag = void>
-OPBASE_API ge::graphStatus Tiling4ReduceOp(
+ge::graphStatus Tiling4ReduceOp(
     gert::TilingContext* context, ReduceOpInputParam& opInput, ReduceTilingKey& key,
     const ReduceOpCompileInfo* compileInfo)
 {
@@ -431,7 +427,7 @@ OPBASE_API ge::graphStatus Tiling4ReduceOp(
 }
 
 template <class OpDag = void>
-OPBASE_API ge::graphStatus Tiling4ReduceOp(
+ge::graphStatus Tiling4ReduceOp(
     gert::TilingContext* context, ReduceOpInputParam& opInput, ReduceTilingKey& key, ReduceOpTilingData* tilingData)
 {
     ReduceOpTiling tiling(context, nullptr, tilingData);
@@ -439,7 +435,7 @@ OPBASE_API ge::graphStatus Tiling4ReduceOp(
 }
 
 template <class OpDag = void>
-OPBASE_API ge::graphStatus Tiling4ReduceOp(
+ge::graphStatus Tiling4ReduceOp(
     gert::TilingContext* context, ReduceOpInputParam& opInput, ReduceTilingKey& key,
     const ReduceOpCompileInfo* compileInfo, ReduceOpTilingData* tilingData)
 {
