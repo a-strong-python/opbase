@@ -55,10 +55,10 @@ aclnnStatus NnopbaseInit()
         RecordNnopbaseInitTime(binCollecter.get(), NnopbaseCollectorTimeIdx::kCollectorInitEnd);
         NNOPBASE_ASSERT_OK_RETVAL(NnopbaseCollecterWork(binCollecter.get()));
         gBinCollecter = binCollecter.release();
-        PrintNnopbaseInitTimeStampInfo();
     }
     NnopbaseExecutorSpaceSetInit(&g_nnopbaseSpaceSet);
     NNOPBASE_ASSERT_OK_RETVAL(NnopbaseExecutorSetGlobalConfig());
+    PrintNnopbaseInitTimeStampInfo();
     isInit = true;
     OP_LOGI("NnopbaseInit end");
     return OK;

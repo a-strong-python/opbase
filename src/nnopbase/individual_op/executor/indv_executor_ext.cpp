@@ -60,7 +60,7 @@ void PrintInitTime(const  timespec *const tp, const char *const info, const unsi
             time = tp[endIndex].tv_nsec - tp[startIndex].tv_nsec;
         }
     }
-    OP_EVENT("Nnopbase Init time %s : %f us", info, time / 1000.0); // 1000.0 for time us
+    OP_EVENT("Nnopbase init time %s : %f us", info, time / 1000.0); // 1000.0 for time us
 }
 
 void NnopbaseExecutorClearAttrs(NnopbaseAttrs *attrs)
