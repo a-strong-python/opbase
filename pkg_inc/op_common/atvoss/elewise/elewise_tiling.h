@@ -10,27 +10,26 @@
 
 /*!
  * \file elewise_tiling.h
- * \brief atvoss elewise template tiling 
+ * \brief atvoss elewise template tiling
  */
 
 #ifndef OP_COMMON_ATVOSS_ELEWISE_ELEWISE_TILING_H
 #define OP_COMMON_ATVOSS_ELEWISE_ELEWISE_TILING_H
 
-#include "register/tilingdata_base.h"
 #include "elewise_base_struct.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "op_common/log/log.h"
+#include "op_common/op_host/util/opbase_export.h"
 
 namespace Ops {
 namespace Base {
-
-using namespace optiling;
 
 constexpr uint64_t OP_KEY_OFFSET = 100000000000000;
 constexpr int64_t BITS_NUM = 8;
 constexpr int64_t DEFAULT_SCHEMODE = 1;
 
-enum class OPBASE_API BITS_SIZE {
+enum class BITS_SIZE
+{
     BITS1_SIZE = 1,
     BITS8_SIZE = 8,
     BITS16_SIZE = 16,
@@ -38,26 +37,26 @@ enum class OPBASE_API BITS_SIZE {
     BITS64_SIZE = 64
 };
 
-struct OPBASE_API ComputeParams {
+struct ComputeParams {
     int64_t maxDtypeBits;
     int64_t minDtypeBits;
     std::vector<int64_t> extraSize;
     std::vector<int64_t> bufferDivisor;
 };
 
-struct OPBASE_API ElewiseTilingParams {
+struct ElewiseTilingParams {
     int64_t coreNum;
     gert::Shape shape;
     int64_t ubSize;
     std::map<uint64_t, ComputeParams> computeMap;
 };
 
-struct OPBASE_API ElewiseCompileInfo {
+struct ElewiseCompileInfo {
     uint64_t coreNum = 0;
     uint64_t ubSize = 0;
 };
 
-struct OPBASE_API ElewiseTilingData {
+struct ElewiseTilingData {
     uint64_t innerKey;
     int64_t dim0;
     int64_t ubFormer;
@@ -71,10 +70,11 @@ struct OPBASE_API ElewiseTilingData {
     int64_t elemNum;
 };
 
-class OPBASE_API ElewiseBaseTiling {
-  public:
-    explicit ElewiseBaseTiling(gert::TilingContext* context) : context_(context) {
-    }
+class ElewiseBaseTiling
+{
+public:
+    explicit ElewiseBaseTiling(gert::TilingContext* context) : context_(context)
+    {}
 
     template <typename OpDag, bool CheckShape = true>
     ge::graphStatus DoTiling(EleBaseTilingData& eleTilingData, int64_t extraSize = 0, int64_t extraBufferNum = 0);
@@ -91,24 +91,26 @@ class OPBASE_API ElewiseBaseTiling {
     template <typename OpDag, bool CheckShape = true>
     ge::graphStatus DoTiling4Bits(EleBaseTilingData& eleTilingData, int64_t extraSize = 0, int64_t extraBufferNum = 0);
     template <typename OpDag, bool CheckShape>
-    ge::graphStatus DoTiling4Bits(ElewiseTilingData& elewiseTilingData, int64_t extraSize = 0, int64_t extraBufferNum = 0);
+    ge::graphStatus DoTiling4Bits(
+        ElewiseTilingData& elewiseTilingData, int64_t extraSize = 0, int64_t extraBufferNum = 0);
 
     template <typename T>
     void SetScalar(T value);
     int64_t GetBlockDim();
     int64_t GetNumBlocks();
 
-  private:
+private:
     int64_t GetScheMode();
     ge::graphStatus GetPlatformInfo();
     template <bool CheckShape = true>
     ge::graphStatus GetShapeInfo();
     void AdaptEleBaseTilingData(const ElewiseTilingData& elewiseTilingData, EleBaseTilingData& eleBaseTilingData);
-    void AdaptEleBaseTilingData16B(const ElewiseTilingData& elewiseTilingData,EleBaseTilingData16B& eleBaseTilingData16B);
+    void AdaptEleBaseTilingData16B(
+        const ElewiseTilingData& elewiseTilingData, EleBaseTilingData16B& eleBaseTilingData16B);
     ge::graphStatus AdaptEleBaseTilingData24B(const ElewiseTilingData& elewiseTilingData);
     ge::graphStatus AdaptEleBaseTilingData32B(const ElewiseTilingData& elewiseTilingData);
-    EleBaseTilingData32B *Ele32BTilingData = nullptr;
-    EleBaseTilingData24B *Ele24BTilingData = nullptr;
+    EleBaseTilingData32B* Ele32BTilingData = nullptr;
+    EleBaseTilingData24B* Ele24BTilingData = nullptr;
     char scalarData[ELEWISE_MAX_SCALAR_BYTES] = {0};
     gert::TilingContext* context_{nullptr};
     uint32_t offset = 0;
@@ -118,11 +120,13 @@ class OPBASE_API ElewiseBaseTiling {
     gert::Shape shape;
 };
 
-OPBASE_API ge::graphStatus ElewiseTiling(const ElewiseTilingParams& elewiseTilingParams, ElewiseTilingData& elewiseTilingData);
+OPBASE_API ge::graphStatus ElewiseTiling(
+    const ElewiseTilingParams& elewiseTilingParams, ElewiseTilingData& elewiseTilingData);
 OPBASE_API bool IsSameElewiseShape(const gert::Shape&, const gert::Shape&);
 
 template <bool CheckShape>
-ge::graphStatus ElewiseBaseTiling::GetShapeInfo() {
+ge::graphStatus ElewiseBaseTiling::GetShapeInfo()
+{
     auto outputShape = context_->GetOutputShape(0);
     if (outputShape == nullptr) {
         OP_LOGW(context_, "will ignore output shape check");
@@ -159,7 +163,9 @@ ge::graphStatus ElewiseBaseTiling::GetShapeInfo() {
 
 // 0.5字宽的数据，如fp4
 template <typename OpDag, bool CheckShape>
-ge::graphStatus ElewiseBaseTiling::DoTiling4Bits(ElewiseTilingData& elewiseTilingData, int64_t extraSize, int64_t extraBufferNum) {
+ge::graphStatus ElewiseBaseTiling::DoTiling4Bits(
+    ElewiseTilingData& elewiseTilingData, int64_t extraSize, int64_t extraBufferNum)
+{
     auto status = GetPlatformInfo();
     if (status != ge::GRAPH_SUCCESS) {
         OP_LOGE(context_, "Get platform info failed.");
@@ -179,14 +185,14 @@ ge::graphStatus ElewiseBaseTiling::DoTiling4Bits(ElewiseTilingData& elewiseTilin
     // 合轴
     int64_t dim0 = 1;
     for (uint64_t i = 0; i < shape.GetDimNum(); i++) {
-        OP_CHECK_IF(shape.GetDim(i) == 0,
-                        OP_LOGE("ElewiseBaseTiling::DoTiling4Bits", "elewiseTiling dim can not be 0"),
-                        return ge::GRAPH_FAILED);
+        OP_CHECK_IF(
+            shape.GetDim(i) == 0, OP_LOGE("ElewiseBaseTiling::DoTiling4Bits", "elewiseTiling dim can not be 0"),
+            return ge::GRAPH_FAILED);
         dim0 = dim0 * shape.GetDim(i);
     }
-    // 两个fp4类型数据当做 一个int8类型数据看待，向上取整 
+    // 两个fp4类型数据当做 一个int8类型数据看待，向上取整
     dim0 = (dim0 + 1) / 2;
-    
+
     ElewiseTilingParams elewiseTilingParams;
     elewiseTilingParams.shape = gert::Shape({dim0});
     elewiseTilingParams.coreNum = coreNum;
@@ -202,7 +208,9 @@ ge::graphStatus ElewiseBaseTiling::DoTiling4Bits(ElewiseTilingData& elewiseTilin
 
 // 0.5字宽的数据，如fp4
 template <typename OpDag, bool CheckShape>
-ge::graphStatus ElewiseBaseTiling::DoTiling4Bits(EleBaseTilingData& eleTilingData, int64_t extraSize, int64_t extraBufferNum) {
+ge::graphStatus ElewiseBaseTiling::DoTiling4Bits(
+    EleBaseTilingData& eleTilingData, int64_t extraSize, int64_t extraBufferNum)
+{
     ElewiseTilingData elewiseTilingData;
     auto status = DoTiling4Bits<OpDag, CheckShape>(elewiseTilingData, extraSize, extraBufferNum);
     if (status != ge::GRAPH_SUCCESS) {
@@ -214,7 +222,9 @@ ge::graphStatus ElewiseBaseTiling::DoTiling4Bits(EleBaseTilingData& eleTilingDat
 }
 
 template <typename OpDag, bool CheckShape>
-ge::graphStatus ElewiseBaseTiling::DoTiling(ElewiseTilingData& elewiseTilingData, int64_t extraSize, int64_t extraBufferNum) {
+ge::graphStatus ElewiseBaseTiling::DoTiling(
+    ElewiseTilingData& elewiseTilingData, int64_t extraSize, int64_t extraBufferNum)
+{
     auto status = GetPlatformInfo();
     if (status != ge::GRAPH_SUCCESS) {
         OP_LOGE(context_, "Get platform info failed.");
@@ -245,7 +255,9 @@ ge::graphStatus ElewiseBaseTiling::DoTiling(ElewiseTilingData& elewiseTilingData
 }
 
 template <typename OpDag, bool CheckShape>
-ge::graphStatus ElewiseBaseTiling::DoTiling(EleBaseTilingData& eleTilingDataV2, int64_t extraSize, int64_t extraBufferNum) {
+ge::graphStatus ElewiseBaseTiling::DoTiling(
+    EleBaseTilingData& eleTilingDataV2, int64_t extraSize, int64_t extraBufferNum)
+{
     ElewiseTilingData elewiseTilingData;
     auto status = DoTiling<OpDag, CheckShape>(elewiseTilingData, extraSize, extraBufferNum);
     if (status != ge::GRAPH_SUCCESS) {
@@ -257,19 +269,22 @@ ge::graphStatus ElewiseBaseTiling::DoTiling(EleBaseTilingData& eleTilingDataV2, 
 }
 
 template <typename OpDag, bool CheckShape>
-ge::graphStatus ElewiseBaseTiling::DoTiling(EleBaseTilingData16B& eleTilingData16B,int64_t extraSize, int64_t extraBufferNum) {
+ge::graphStatus ElewiseBaseTiling::DoTiling(
+    EleBaseTilingData16B& eleTilingData16B, int64_t extraSize, int64_t extraBufferNum)
+{
     ElewiseTilingData elewiseTilingData;
     auto status = DoTiling<OpDag, CheckShape>(elewiseTilingData, extraSize, extraBufferNum);
     if (status != ge::GRAPH_SUCCESS) {
         OP_LOGE(context_, "Do elewise tiling failed.");
         return ge::GRAPH_FAILED;
     }
-    AdaptEleBaseTilingData16B(elewiseTilingData,eleTilingData16B);
+    AdaptEleBaseTilingData16B(elewiseTilingData, eleTilingData16B);
     return ge::GRAPH_SUCCESS;
 }
 
 template <typename OpDag, bool CheckShape>
-ge::graphStatus ElewiseBaseTiling::DoTiling24B(int64_t extraSize, int64_t extraBufferNum) {
+ge::graphStatus ElewiseBaseTiling::DoTiling24B(int64_t extraSize, int64_t extraBufferNum)
+{
     ElewiseTilingData elewiseTilingData;
     auto status = DoTiling<OpDag, CheckShape>(elewiseTilingData, extraSize, extraBufferNum);
     if (status != ge::GRAPH_SUCCESS) {
@@ -280,7 +295,8 @@ ge::graphStatus ElewiseBaseTiling::DoTiling24B(int64_t extraSize, int64_t extraB
 }
 
 template <typename OpDag, bool CheckShape>
-ge::graphStatus ElewiseBaseTiling::DoTiling32B(int64_t extraSize, int64_t extraBufferNum) {
+ge::graphStatus ElewiseBaseTiling::DoTiling32B(int64_t extraSize, int64_t extraBufferNum)
+{
     ElewiseTilingData elewiseTilingData;
     auto status = DoTiling<OpDag, CheckShape>(elewiseTilingData, extraSize, extraBufferNum);
     if (status != ge::GRAPH_SUCCESS) {
@@ -305,4 +321,4 @@ void ElewiseBaseTiling::SetScalar(T value)
 
 } // namespace Base
 } // namespace Ops
-#endif  // OP_COMMON_ATVOSS_ELEWISE_ELEWISE_TILING_H
+#endif // OP_COMMON_ATVOSS_ELEWISE_ELEWISE_TILING_H
