@@ -27,8 +27,18 @@ class KernelContextHolder {
 public:
     KernelContextHolder()
     {
+        dynamicInfo_.computeNodeInfo_ = nullptr;
+        dynamicInfo_.opInArg_ = nullptr;
         BuildComputeNodeInfo();
         BuildOpInOutArg();
+        // Initialize pointers from dynamicInfo
+        computeNodeInfo_ = dynamicInfo_.computeNodeInfo_;
+        opInArg_ = dynamicInfo_.opInArg_;
+        attrDataStart_ = dynamicInfo_.attrDataStart_;
+        anchorInfo_ = dynamicInfo_.anchorInfo_;
+        outputAnchorInfo_ = dynamicInfo_.outputAnchorInfo_;
+        compileDesc_ = dynamicInfo_.compileDesc_;
+        attrDef_ = dynamicInfo_.attrDef_;
     };
 
     ~KernelContextHolder();
@@ -50,6 +60,11 @@ public:
     aclnnStatus UpdateComputeNodeInfo(const char *opType, OpArgList &input, OpArgList &output,
                                       OpArgList &attr)
     {
+        // Check if we need to expand capacity for input/output args
+        size_t requiredArgs = input.count + output.count;
+        CHECK_RET_CODE(ExpandCapacityIfNeeded(requiredArgs),
+                       "Expand op arg capacity failed.");
+
         ResetComputeNodeInfo(opType, input.count, output.count);
         UpdateCompileDescOffset(input.count);
         CHECK_RET_CODE(input.VisitBy([this](size_t idx, OpArg &arg) { return UpdateInputArg(idx, arg); }),
@@ -67,6 +82,33 @@ public:
         outputAnchorInfo_ = PtrCastTo<AnchorInstanceInfo>(attrPtr);
         UpdateOutputArgIr(output);
         return ACLNN_SUCCESS;
+    }
+
+    // Helper function to expand capacity and sync all pointers
+    aclnnStatus ExpandCapacityIfNeeded(size_t requiredArgs)
+    {
+        if (requiredArgs <= dynamicInfo_.maxOpArgNum_) {
+            return ACLNN_SUCCESS;
+        }
+        aclnnStatus ret = dynamicInfo_.ExpandOpArgCapacity(requiredArgs);
+        if (ret != ACLNN_SUCCESS) {
+            return ret;
+        }
+        // Sync all public pointers after expansion
+        SyncPointersFromDynamicInfo();
+        return ACLNN_SUCCESS;
+    }
+
+    // Sync convenience pointers from dynamicInfo_
+    void SyncPointersFromDynamicInfo()
+    {
+        computeNodeInfo_ = dynamicInfo_.computeNodeInfo_;
+        opInArg_ = dynamicInfo_.opInArg_;
+        attrDataStart_ = dynamicInfo_.attrDataStart_;
+        anchorInfo_ = dynamicInfo_.anchorInfo_;
+        outputAnchorInfo_ = dynamicInfo_.outputAnchorInfo_;
+        compileDesc_ = dynamicInfo_.compileDesc_;
+        attrDef_ = dynamicInfo_.attrDef_;
     }
 
     void UpdateKernelExtendInfo(const char *kernelType, const char *kernelName);
@@ -92,6 +134,10 @@ public:
 
     ComputeNodeInfo *computeNodeInfo_{nullptr};
     KernelExtendInfo kernelExtendInfo_;
+
+private:
+    // Dynamic capacity management
+    mutable DynamicComputeNodeInfo dynamicInfo_;
 
 private:
     void BuildComputeNodeInfo();
@@ -264,9 +310,23 @@ private:
 
     aclnnStatus UpdateAttrArg(size_t idx, OpArg &arg, void *&attrPtr)
     {
-        if (PtrOffset(attrDataStart_, attrPtr) >= ATTR_CAPACITY) {
-            OP_LOGE(ACLNN_ERR_INNER, "attr too large. should less than [%zu]", ATTR_CAPACITY);
-            return ACLNN_ERR_INNER;
+        // Check attr capacity and expand if needed
+        size_t currentOffset = PtrOffset(attrDataStart_, attrPtr);
+        if (currentOffset >= dynamicInfo_.attrCapacity_) {
+            // Estimate required size (current offset + some buffer for future attrs)
+            size_t estimatedSize = currentOffset * 2;  // Double the capacity like vector
+            // dynamicInfo_ is mutable, so we can call non-const methods directly
+            aclnnStatus ret = dynamicInfo_.ExpandAttrCapacity(estimatedSize);
+            if (ret != ACLNN_SUCCESS) {
+                OP_LOGE(ACLNN_ERR_INNER, "attr too large. current offset [%zu], capacity [%zu]",
+                        currentOffset, dynamicInfo_.attrCapacity_);
+                return ACLNN_ERR_INNER;
+            }
+            // Update pointers after expansion
+            size_t attrOffsetInStruct = PtrOffset(dynamicInfo_.attrDef_, attrPtr);
+            attrPtr = PtrShift(dynamicInfo_.attrDef_, attrOffsetInStruct);
+            attrDataStart_ = dynamicInfo_.attrDataStart_;
+            attrDef_ = dynamicInfo_.attrDef_;
         }
         attrDef_->offset[idx] = PtrOffset(attrDef_, attrPtr);
         switch (arg.type) {
@@ -300,13 +360,13 @@ private:
 
     size_t irInputNum_{0};
     size_t irOutputNum_{0};
-    size_t computeNodeInfoSize_{0};
+    size_t attrNum_{0};
 
+    // Convenience pointers to dynamicInfo members (updated after expansion)
     AnchorInstanceInfo *anchorInfo_{nullptr};
     AnchorInstanceInfo *outputAnchorInfo_{nullptr};
     CompileTimeTensorDesc *compileDesc_{nullptr};
     RuntimeAttrsDef *attrDef_{nullptr};
-    size_t attrNum_{0};
 };
 
 } // namespace op::internal

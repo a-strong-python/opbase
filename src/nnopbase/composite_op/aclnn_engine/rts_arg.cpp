@@ -234,7 +234,8 @@ RtsArg::RtsArg(bool hasFftsAddr, const LaunchArgInfo &argInfo, size_t hostDataCa
 
 RtsArg::~RtsArg()
 {
-    (void)GetExtendedTilingBuffer()->Seek(sizeof(TilingData) + LAUNCH_ARG_SIZE, std::ios_base::beg);
+    // Buffer reset is now handled by TilingCtxHolder::UpdateTilingCtx via dynamicBuffer_.Reset()
+    // This ensures correct reset using dynamic launchArgSize_ instead of fixed LAUNCH_ARG_SIZE
 }
 
 void RtsArg::ReportExceptionDumpInfo() const
