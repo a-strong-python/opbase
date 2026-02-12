@@ -682,12 +682,12 @@ void PrintNnopbaseAllTimeStampInfo(NnopbaseExecutor *const executor)
 void PrintNnopbaseInitTimeStampInfo()
 {
     if (g_nnopbaseSysCfgParams.enableTimeStamp) {
-        PrintInitTime(gBinCollecter->clollectorTp, "collector init", NnopbaseCollectorTimeIdx::kCollectorInitStart, NnopbaseCollectorTimeIdx::kCollectorInitEnd);
-        PrintInitTime(gBinCollecter->clollectorTp, "get base path", NnopbaseCollectorTimeIdx::kCollectorInitEnd, NnopbaseCollectorTimeIdx::kGetBasePathEnd);
-        PrintInitTime(gBinCollecter->clollectorTp, "load tiling so", NnopbaseCollectorTimeIdx::kGetBasePathEnd, NnopbaseCollectorTimeIdx::kLoadTilingSoEnd);
-        PrintInitTime(gBinCollecter->clollectorTp, "load debug kernel", NnopbaseCollectorTimeIdx::kLoadTilingSoEnd, NnopbaseCollectorTimeIdx::kLoadDebugKernelEnd);
-        PrintInitTime(gBinCollecter->clollectorTp, "load static kernel", NnopbaseCollectorTimeIdx::kLoadDebugKernelEnd, NnopbaseCollectorTimeIdx::kLoadStaticKernelEnd);
-        PrintInitTime(gBinCollecter->clollectorTp, "load dynamic kernel", NnopbaseCollectorTimeIdx::kLoadStaticKernelEnd, NnopbaseCollectorTimeIdx::kLoadDynamicKernelEnd);
+        PrintInitTime(gBinCollecter->collectorTp, "collector init", NnopbaseCollectorTimeIdx::kCollectorInitStart, NnopbaseCollectorTimeIdx::kCollectorInitEnd);
+        PrintInitTime(gBinCollecter->collectorTp, "get base path", NnopbaseCollectorTimeIdx::kCollectorInitEnd, NnopbaseCollectorTimeIdx::kGetBasePathEnd);
+        PrintInitTime(gBinCollecter->collectorTp, "load tiling so", NnopbaseCollectorTimeIdx::kGetBasePathEnd, NnopbaseCollectorTimeIdx::kLoadTilingSoEnd);
+        PrintInitTime(gBinCollecter->collectorTp, "load debug kernel", NnopbaseCollectorTimeIdx::kLoadTilingSoEnd, NnopbaseCollectorTimeIdx::kLoadDebugKernelEnd);
+        PrintInitTime(gBinCollecter->collectorTp, "load static kernel", NnopbaseCollectorTimeIdx::kLoadDebugKernelEnd, NnopbaseCollectorTimeIdx::kLoadStaticKernelEnd);
+        PrintInitTime(gBinCollecter->collectorTp, "load dynamic kernel", NnopbaseCollectorTimeIdx::kLoadStaticKernelEnd, NnopbaseCollectorTimeIdx::kLoadDynamicKernelEnd);
     }
 }
 

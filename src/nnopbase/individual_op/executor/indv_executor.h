@@ -349,7 +349,7 @@ inline void RecordNnopbaseTime(NnopbaseExecutor *const executor, const size_t in
 
 inline void RecordNnopbaseInitTime(NnopbaseBinCollecter *collecter, const size_t index)
 {
-    clock_gettime(CLOCK_MONOTONIC, &(collecter->clollectorTp[index]));
+    clock_gettime(CLOCK_MONOTONIC, &(collecter->collectorTp[index]));
 }
 
 inline uint32_t NnopbaseExecutorGetBlockDim(NnopbaseExecutor *executor)
