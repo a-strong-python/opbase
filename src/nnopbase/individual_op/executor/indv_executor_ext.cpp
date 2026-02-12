@@ -47,7 +47,7 @@ void PrintTime(const NnopbaseExecutor *const executor, const char *const info, c
     OP_EVENT("Nnopbase time %s : %f us", info, time / 1000.0); // 1000.0 for time us
 }
 
-void PrintInitTime(const  timespec *const tp, const char *const info, const unsigned short startIndex,
+void PrintInitTime(const timespec *const tp, const char *const info, const unsigned short startIndex,
                const unsigned short endIndex)
 {
     unsigned long time = 0U;
@@ -685,9 +685,9 @@ void PrintNnopbaseInitTimeStampInfo()
         PrintInitTime(gBinCollecter->clollectorTp, "collector init", NnopbaseCollectorTimeIdx::kCollectorInitStart, NnopbaseCollectorTimeIdx::kCollectorInitEnd);
         PrintInitTime(gBinCollecter->clollectorTp, "get base path", NnopbaseCollectorTimeIdx::kCollectorInitEnd, NnopbaseCollectorTimeIdx::kGetBasePathEnd);
         PrintInitTime(gBinCollecter->clollectorTp, "load tiling so", NnopbaseCollectorTimeIdx::kGetBasePathEnd, NnopbaseCollectorTimeIdx::kLoadTilingSoEnd);
-        PrintInitTime(gBinCollecter->clollectorTp, "load debug Kernel", NnopbaseCollectorTimeIdx::kLoadTilingSoEnd, NnopbaseCollectorTimeIdx::kLoadDebugKernelEnd);
-        PrintInitTime(gBinCollecter->clollectorTp, "load static Kernel", NnopbaseCollectorTimeIdx::kLoadDebugKernelEnd, NnopbaseCollectorTimeIdx::kLoadStaticKernelEnd);
-        PrintInitTime(gBinCollecter->clollectorTp, "load dynamic Kernel", NnopbaseCollectorTimeIdx::kLoadStaticKernelEnd, NnopbaseCollectorTimeIdx::kLoadDynamicKernelEnd);
+        PrintInitTime(gBinCollecter->clollectorTp, "load debug kernel", NnopbaseCollectorTimeIdx::kLoadTilingSoEnd, NnopbaseCollectorTimeIdx::kLoadDebugKernelEnd);
+        PrintInitTime(gBinCollecter->clollectorTp, "load static kernel", NnopbaseCollectorTimeIdx::kLoadDebugKernelEnd, NnopbaseCollectorTimeIdx::kLoadStaticKernelEnd);
+        PrintInitTime(gBinCollecter->clollectorTp, "load dynamic kernel", NnopbaseCollectorTimeIdx::kLoadStaticKernelEnd, NnopbaseCollectorTimeIdx::kLoadDynamicKernelEnd);
     }
 }
 
