@@ -19,6 +19,15 @@
 
 namespace op {
 
+// Forward declarations
+struct float8_e4m3fn;
+struct float8_e5m2;
+struct float8_e8m0;
+struct float6_e3m2;
+struct float6_e2m3;
+struct float4_e2m1;
+struct float4_e1m2;
+
 // Single precision complex.
 typedef std::complex<float> complex64;
 // Double precision complex.
@@ -156,6 +165,15 @@ struct bfloat16 {
     {
         return complex128(double(*this), double(0.0));
     }
+
+    // Conversion operators to float8/float6/float4 types (declarations only)
+    operator float8_e4m3fn() const;
+    operator float8_e5m2() const;
+    operator float8_e8m0() const;
+    operator float6_e3m2() const;
+    operator float6_e2m3() const;
+    operator float4_e2m1() const;
+    operator float4_e1m2() const;
 
     union FP32 {
         unsigned int u;
@@ -464,6 +482,5 @@ public:
 };
 
 } // namespace std
-
 
 #endif // OP_API_BFLOAT16_H

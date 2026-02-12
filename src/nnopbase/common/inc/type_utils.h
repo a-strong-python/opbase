@@ -12,6 +12,13 @@
 #define OP_API_OP_API_COMMON_INC_OPDEV_INTERNAL_TYPE_UTILS_H
 
 #include "opdev/fp16_t.h"
+#include "opdev/float8_e5m2.h"
+#include "opdev/float8_e4m3fn.h"
+#include "opdev/float8_e8m0.h"
+#include "opdev/float6_e3m2.h"
+#include "opdev/float6_e2m3.h"
+#include "opdev/float4_e2m1.h"
+#include "opdev/float4_e1m2.h"
 
 namespace op::internal {
 
@@ -31,14 +38,60 @@ struct IsComplex : public std::false_type {};
 template<typename T>
 struct IsComplex<std::complex<T>> : public std::true_type {};
 
+// Type trait to detect custom floating point types (float8, float6, float4)
+template<typename T>
+struct IsCustomFloat : public std::false_type {};
+
+template<>
+struct IsCustomFloat<op::float8_e5m2> : public std::true_type {};
+
+template<>
+struct IsCustomFloat<op::float8_e4m3fn> : public std::true_type {};
+
+template<>
+struct IsCustomFloat<op::float8_e8m0> : public std::true_type {};
+
+template<>
+struct IsCustomFloat<op::float6_e3m2> : public std::true_type {};
+
+template<>
+struct IsCustomFloat<op::float6_e2m3> : public std::true_type {};
+
+template<>
+struct IsCustomFloat<op::float4_e2m1> : public std::true_type {};
+
+template<>
+struct IsCustomFloat<op::float4_e1m2> : public std::true_type {};
+
 template<typename Limit, typename T>
-inline constexpr bool GreaterThanMax(const T &x)
+inline constexpr typename std::enable_if<!IsCustomFloat<T>::value && !IsCustomFloat<Limit>::value, bool>::type
+GreaterThanMax(const T &x)
 {
     constexpr bool canOverflow = std::numeric_limits<T>::digits > std::numeric_limits<Limit>::digits;
     if constexpr (canOverflow) {
-        return x > std::numeric_limits<Limit>::max();
+        return static_cast<double>(x) > static_cast<double>(std::numeric_limits<Limit>::max());
     }
     return false;
+}
+
+// Specialization for custom float Limit types
+template<typename Limit, typename T>
+inline constexpr typename std::enable_if<!IsCustomFloat<T>::value && IsCustomFloat<Limit>::value, bool>::type
+GreaterThanMax(const T &x)
+{
+    return static_cast<double>(x) > static_cast<double>(Limit::highest());
+}
+
+// Specialization for custom float types
+template<typename Limit, typename T>
+inline constexpr typename std::enable_if<IsCustomFloat<T>::value, bool>::type
+GreaterThanMax(const T &x)
+{
+    if constexpr (IsCustomFloat<Limit>::value) {
+        return static_cast<double>(x) > static_cast<double>(Limit::highest());
+    } else {
+        return static_cast<double>(x) > static_cast<double>(std::numeric_limits<Limit>::max());
+    }
 }
 
 template<typename T>
@@ -58,22 +111,33 @@ inline constexpr bool IsNegative(
 }
 
 template<typename T>
-inline constexpr bool IsNegative(const T &x)
+inline constexpr typename std::enable_if<!IsCustomFloat<T>::value, bool>::type
+IsNegative(const T &x)
 {
     return IsNegative(x, std::is_unsigned<T>());
 }
 
+// Specialization for custom float types
+template<typename T>
+inline constexpr typename std::enable_if<IsCustomFloat<T>::value, bool>::type
+IsNegative(const T &x)
+{
+    return static_cast<double>(x) < 0.0;
+}
+
 template<typename Limit, typename T>
-inline constexpr bool LessThanLowest(
+inline constexpr typename std::enable_if<!IsCustomFloat<T>::value && !IsCustomFloat<Limit>::value, bool>::type
+LessThanLowest(
     const T &x,
     [[maybe_unused]] std::false_type limitIsUnsigned,
     [[maybe_unused]] std::false_type xIsUnsigned)
 {
-    return x < std::numeric_limits<Limit>::lowest();
+    return static_cast<double>(x) < static_cast<double>(std::numeric_limits<Limit>::lowest());
 }
 
 template<typename Limit, typename T>
-inline constexpr bool LessThanLowest(
+inline constexpr typename std::enable_if<!IsCustomFloat<T>::value && !IsCustomFloat<Limit>::value, bool>::type
+LessThanLowest(
     [[maybe_unused]] const T &x,
     [[maybe_unused]] std::false_type limitIsUnsigned,
     [[maybe_unused]] std::true_type xIsUnsigned)
@@ -82,16 +146,18 @@ inline constexpr bool LessThanLowest(
 }
 
 template<typename Limit, typename T>
-inline constexpr bool LessThanLowest(
+inline constexpr typename std::enable_if<!IsCustomFloat<T>::value && !IsCustomFloat<Limit>::value, bool>::type
+LessThanLowest(
     const T &x,
     [[maybe_unused]] std::true_type limitIsUnsigned,
     [[maybe_unused]] std::false_type xIsUnsigned)
 {
-    return x < T(0);
+    return static_cast<double>(x) < 0.0;
 }
 
 template<typename Limit, typename T>
-inline constexpr bool LessThanLowest(
+inline constexpr typename std::enable_if<!IsCustomFloat<T>::value && !IsCustomFloat<Limit>::value, bool>::type
+LessThanLowest(
     [[maybe_unused]] const T &x,
     [[maybe_unused]] std::true_type limitIsUnsigned,
     [[maybe_unused]] std::true_type xIsUnsigned)
@@ -100,9 +166,30 @@ inline constexpr bool LessThanLowest(
 }
 
 template<typename Limit, typename T>
-inline constexpr bool LessThanLowest(const T &x)
+inline constexpr typename std::enable_if<!IsCustomFloat<T>::value && !IsCustomFloat<Limit>::value, bool>::type
+LessThanLowest(const T &x)
 {
     return LessThanLowest<Limit>(x, std::is_unsigned<Limit>(), std::is_unsigned<T>());
+}
+
+// Specialization for custom float Limit types
+template<typename Limit, typename T>
+inline constexpr typename std::enable_if<!IsCustomFloat<T>::value && IsCustomFloat<Limit>::value, bool>::type
+LessThanLowest(const T &x)
+{
+    return static_cast<double>(x) < static_cast<double>(Limit::lowest());
+}
+
+// Specialization for custom float types (T is custom float)
+template<typename Limit, typename T>
+inline constexpr typename std::enable_if<IsCustomFloat<T>::value, bool>::type
+LessThanLowest(const T &x)
+{
+    if constexpr (IsCustomFloat<Limit>::value) {
+        return static_cast<double>(x) < static_cast<double>(Limit::lowest());
+    } else {
+        return static_cast<double>(x) < static_cast<double>(std::numeric_limits<Limit>::lowest());
+    }
 }
 
 template<typename To, typename From>
@@ -114,11 +201,20 @@ typename std::enable_if<std::is_same<From, bool>::value, bool>::type Overflows([
 template<typename To, typename From>
 typename std::enable_if<std::is_integral<From>::value && !std::is_same<From, bool>::value, bool>::type Overflows(From f)
 {
-    using limit = std::numeric_limits<typename ScalarValueType<To>::type>;
-    if (!limit::is_signed && std::numeric_limits<From>::is_signed) {
-        return GreaterThanMax<To, From>(f) || (IsNegative(f) && -static_cast<uint64_t>(f) > limit::max());
-    } 
-    return LessThanLowest<To>(f) || GreaterThanMax<To>(f);
+    if constexpr (IsCustomFloat<typename ScalarValueType<To>::type>::value) {
+        using targetType = typename ScalarValueType<To>::type;
+        if (!std::numeric_limits<targetType>::is_signed && std::numeric_limits<From>::is_signed) {
+            return GreaterThanMax<To>(f) || (IsNegative(f) && static_cast<double>(-static_cast<double>(f)) > static_cast<double>(targetType::highest()));
+        }
+        return LessThanLowest<To>(f) || GreaterThanMax<To>(f);
+    } else {
+        using limit = std::numeric_limits<typename ScalarValueType<To>::type>;
+        if (!limit::is_signed && std::numeric_limits<From>::is_signed) {
+            // Use double to avoid INT64_MIN overflow when negating
+            return GreaterThanMax<To>(f) || (IsNegative(f) && static_cast<double>(-static_cast<double>(f)) > static_cast<double>(limit::max()));
+        }
+        return LessThanLowest<To>(f) || GreaterThanMax<To>(f);
+    }
 }
 
 template<typename To, typename From>
@@ -143,6 +239,27 @@ Overflows(From f)
     }
 
     return f < FP16_MIN || f > FP16_MAX;
+}
+
+// Custom float types (float8/float6/float4) Overflows specialization
+template<typename To, typename From>
+typename std::enable_if<IsCustomFloat<typename std::decay<From>::type>::value, bool>::type
+Overflows(From f)
+{
+    double d = static_cast<double>(f);
+    using limit = std::numeric_limits<typename ScalarValueType<To>::type>;
+
+    // Handle infinity: only not overflow if target type supports infinity
+    if (std::isinf(d)) {
+        return !limit::has_infinity;
+    }
+
+    // Handle NaN: overflow if target type does not support NaN
+    if (std::isnan(d) && !limit::has_quiet_NaN) {
+        return true;
+    }
+
+    return d < static_cast<double>(limit::lowest()) || d > static_cast<double>(limit::max());
 }
 
 template<typename To, typename From>
