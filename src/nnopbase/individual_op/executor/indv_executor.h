@@ -347,7 +347,7 @@ inline void RecordNnopbaseTime(NnopbaseExecutor *const executor, const size_t in
     }
 }
 
-inline void RecordNnopbaseInitTime(NnopbaseBinCollecter *collecter, const size_t index)
+inline void RecordNnopbaseInitTime(const NnopbaseBinCollecter *collecter, const size_t index)
 {
     clock_gettime(CLOCK_MONOTONIC, &(collecter->collectorTp[index]));
 }
