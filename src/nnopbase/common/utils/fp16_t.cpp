@@ -14,6 +14,14 @@
  */
 #include "opdev/fp16_t.h"
 #include "opdev/bfloat16.h"
+#include "opdev/float8_e4m3fn.h"
+#include "opdev/float8_e5m2.h"
+#include "opdev/float8_e8m0.h"
+#include "opdev/float6_e3m2.h"
+#include "opdev/float6_e2m3.h"
+#include "opdev/float4_e2m1.h"
+#include "opdev/float4_e1m2.h"
+#include "opdev/hifloat4.h"
 
 namespace op {
 /**
@@ -1425,6 +1433,47 @@ fp16_t::operator bfloat16() const
 tagFp16::tagFp16(const op::bfloat16 &value)
 {
     *this = static_cast<float>(value);
+}
+
+// Conversion operators to float8/float6/float4 types
+fp16_t::operator float8_e4m3fn() const
+{
+    return float8_e4m3fn(static_cast<float>(*this));
+}
+
+fp16_t::operator float8_e5m2() const
+{
+    return float8_e5m2(static_cast<float>(*this));
+}
+
+fp16_t::operator float8_e8m0() const
+{
+    return float8_e8m0(static_cast<float>(*this));
+}
+
+fp16_t::operator float6_e3m2() const
+{
+    return float6_e3m2(static_cast<float>(*this));
+}
+
+fp16_t::operator float6_e2m3() const
+{
+    return float6_e2m3(static_cast<float>(*this));
+}
+
+fp16_t::operator float4_e2m1() const
+{
+    return float4_e2m1(static_cast<float>(*this));
+}
+
+fp16_t::operator float4_e1m2() const
+{
+    return float4_e1m2(static_cast<float>(*this));
+}
+
+fp16_t::operator hifloat4() const
+{
+    return hifloat4(static_cast<float>(*this));
 }
 
 } // namespace op
