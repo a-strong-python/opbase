@@ -345,20 +345,30 @@ void ArgsPool::ReleaseFixedCache(NnopbaseExecutorArgs *const args)
 
 NnopbaseUChar *NnopbaseAddShapeInfo(const aclTensor *tensor, NnopbaseExecutorArgs *args)
 {
+    
     const op::Shape &shape = tensor->GetViewShape();
+    OP_LOGI("[Test]:after get shape");
     const size_t dimNum = shape.GetDimNum();
+
+    OP_LOGI("[Test]: dimNum = %zu", dimNum);
     size_t len = nnopbase::NNOPBASE_BASE_BYTES + dimNum * nnopbase::NNOPBASE_SHAPE_BYTES;
+    OP_LOGI("[Test]: dimNum = %zu", len);
     if (args->remainKeyLen < len) {
+        OP_LOGI("[Test]:enter if args->remainKeyLen < len");
         args->remainKeyLen += NNOPBASE_MAX_ARGS_KEY_LEN;
+        OP_LOGI("[Test]: args->remainKeyLen = %zu", args->remainKeyLen);
         args->inputKey.resize(args->inputKey.size() + NNOPBASE_MAX_ARGS_KEY_LEN);
+        OP_LOGI("[Test]: after args->inputKey.resize");
     }
     NnopbaseUChar *key = op::internal::PtrCastTo<NnopbaseUChar>(args->inputKey.data()) + args->keyLen;
+    OP_LOGI("[Test]: after get key.");
     key = NnopbaseAppend1Byte(key, static_cast<NnopbaseUChar>(tensor->GetDataType()));
     key = NnopbaseAppend1Byte(key, static_cast<NnopbaseUChar>(tensor->GetStorageFormat()));
     key = NnopbaseAppend4Byte(key, static_cast<uint32_t>(dimNum));
     for (size_t j = 0U; j < dimNum; j++) {
         key = NnopbaseAppend8Byte(key, static_cast<uint64_t>(shape.GetDim(j)));
     }
+    OP_LOGI("[Test]: after for loop, len = %zu", len);
     args->remainKeyLen -= len;
     args->keyLen += len;
     return key;

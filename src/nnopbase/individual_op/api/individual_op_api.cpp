@@ -282,6 +282,11 @@ aclnnStatus NnopbaseAddDynamicInput(void *executor, const aclTensorList *tensorL
 
 aclnnStatus NnopbaseAddOutput(void *executor, const aclTensor *tensor, const uint32_t index)
 {
+    OP_LOGI("[Test]:Entering NnopbaseAddOutput");
+    const op::Shape &shape = tensor->GetViewShape();
+    OP_LOGI("[Test]:after get shape");
+    const size_t dimNum = shape.GetDimNum();
+    OP_LOGI("[Test]: dimNum = %zu", dimNum);
     NNOPBASE_ASSERT_NOTNULL_RETVAL(executor);
     NnopbaseExecutor *nnopExecutor = PtrCastTo<NnopbaseExecutor>(executor);
     const auto tensors = &nnopExecutor->ownArgs.outputs;
