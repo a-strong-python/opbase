@@ -22,6 +22,13 @@
 
 namespace op {
 struct bfloat16;
+struct float8_e4m3fn;
+struct float8_e5m2;
+struct float8_e8m0;
+struct float6_e3m2;
+struct float6_e2m3;
+struct float4_e2m1;
+struct float4_e1m2;
 
 const uint16_t DIM_0 = 0;
 const uint16_t DIM_1 = 1;
@@ -677,6 +684,15 @@ public:
     operator int64_t() const;
     operator uint64_t() const;
     operator bool() const;
+
+    // Conversion operators to float8/float6/float4 types
+    operator float8_e4m3fn() const;
+    operator float8_e5m2() const;
+    operator float8_e8m0() const;
+    operator float6_e3m2() const;
+    operator float6_e2m3() const;
+    operator float4_e2m1() const;
+    operator float4_e1m2() const;
     /**
    * @ingroup fp16_t judgment method
    * @param [in] fp fp16_t object to be judgement
