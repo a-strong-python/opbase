@@ -346,6 +346,9 @@ void ArgsPool::ReleaseFixedCache(NnopbaseExecutorArgs *const args)
 NnopbaseUChar *NnopbaseAddShapeInfo(const aclTensor *tensor, NnopbaseExecutorArgs *args)
 {
     const op::Shape &shape = tensor->GetViewShape();
+    if (shape == nullptr) {
+        OP_LOGI("[Test]:shape is null");
+    }
     OP_LOGI("[Test]:after get shape");
     const size_t dimNum = shape.GetDimNum();
 
