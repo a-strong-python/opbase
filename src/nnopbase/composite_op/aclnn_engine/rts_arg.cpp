@@ -215,8 +215,17 @@ RtsArg::RtsArg(bool hasFftsAddr, const LaunchArgInfo &argInfo, size_t hostDataCa
         OP_LOGD("Kernel has tiling: hasFftsAddr %d, devArgNum %zu, hostArgNum %zu, argNum %zu", hasFftsAddr,
             argInfo.GetDevArgNum(), argInfo.GetHostArgNum(), argNum_);
     }
-    rtArg_.args = PtrShift(argInfo.GetTilingData(), -static_cast<int64_t>((argNum_) * sizeof(void *)));
+    // args 起始位置为缓冲区开头
+    rtArg_.args = GetExtendedTilingBuffer()->ArgsData();
     hostAddr_ = static_cast<void **>(rtArg_.args);
+
+    // 计算指针数组大小并预留空间
+    size_t ptrArraySize = argNum_ * sizeof(void *);
+    OP_CHECK(GetExtendedTilingBuffer()->SeekArgs(ptrArraySize, std::ios_base::beg) == ACLNN_SUCCESS,
+        OP_LOGE(ACLNN_ERR_INNER, "failed to seek args buffer for ptr array, len %zu.", ptrArraySize),
+        ;);
+
+    // 处理 tiling data 对齐
     size_t alignLen = AlignSize(argInfo.GetTilingDataLen(), HOST_VALUE_ALIGNMENT);
     OP_CHECK(GetExtendedTilingBuffer()->Seek(alignLen) == ACLNN_SUCCESS,
         OP_LOGE(ACLNN_ERR_INNER, "failed to seek buffer, len %zu.", alignLen),
@@ -234,7 +243,11 @@ RtsArg::RtsArg(bool hasFftsAddr, const LaunchArgInfo &argInfo, size_t hostDataCa
 
 RtsArg::~RtsArg()
 {
-    (void)GetExtendedTilingBuffer()->Seek(sizeof(TilingData) + LAUNCH_ARG_SIZE, std::ios_base::beg);
+    // 重置缓冲区到初始状态，保留 TilingData 结构空间和默认 args 空间
+    // 先重置 args 偏移
+    (void)GetExtendedTilingBuffer()->SeekArgs(sizeof(TilingData) + LAUNCH_ARG_SIZE, std::ios_base::beg);
+    // 再重置 tiling 偏移到 args 之后
+    (void)GetExtendedTilingBuffer()->Seek(0, std::ios_base::beg);
 }
 
 void RtsArg::ReportExceptionDumpInfo() const
@@ -379,31 +392,40 @@ aclnnStatus RtsArg::AppendHostArg(void *hostData, size_t hostDataSize)
     size_t alignLen = AlignSize(hostDataSize, HOST_VALUE_ALIGNMENT);
 
     // Record data start position before writing to avoid unsigned integer wraparound
-    void *dataStart = GetExtendedTilingBuffer()->Data();
+    // host data 写入到 args 区域末尾
+    void *dataStart = static_cast<uint8_t *>(GetExtendedTilingBuffer()->ArgsData()) +
+                      GetExtendedTilingBuffer()->ArgsSize();
 
     if (!isEmptyData) {
-        OP_CHECK(GetExtendedTilingBuffer()->Append(hostData, hostDataSize) == ACLNN_SUCCESS,
+        OP_CHECK(GetExtendedTilingBuffer()->AppendArgs(hostData, hostDataSize) == ACLNN_SUCCESS,
             OP_LOGE(ACLNN_ERR_INNER, "failed to append host data. size: %zu", hostDataSize), return ACLNN_ERR_INNER);
         if (alignLen > hostDataSize) {
-            OP_CHECK((memset_s(GetExtendedTilingBuffer()->Data(), alignLen - hostDataSize, 0,
-                alignLen - hostDataSize) == EOK),
+            OP_CHECK((memset_s(static_cast<uint8_t *>(GetExtendedTilingBuffer()->ArgsData()) +
+                              GetExtendedTilingBuffer()->ArgsSize(),
+                              alignLen - hostDataSize, 0, alignLen - hostDataSize) == EOK),
                 OP_LOGW("Failed to memset."),
                 ;);
         }
     } else {
-        OP_CHECK((memset_s(GetExtendedTilingBuffer()->Data(), hostDataSize, 0, hostDataSize) == EOK),
+        OP_CHECK((memset_s(static_cast<uint8_t *>(GetExtendedTilingBuffer()->ArgsData()) +
+                          GetExtendedTilingBuffer()->ArgsSize(),
+                          hostDataSize, 0, hostDataSize) == EOK),
             OP_LOGW("Failed to memset."),
             ;);
-        CHECK_RET_CODE(GetExtendedTilingBuffer()->Seek(hostDataSize), "failed to seek buffer, len %zu.", hostDataSize);
+        CHECK_RET_CODE(GetExtendedTilingBuffer()->SeekArgs(hostDataSize), "failed to seek args buffer, len %zu.", hostDataSize);
     }
+
+    // 扩容后需要更新 tiling data 指针（因为 tiling data 可能被移动了）
+    // 更新 argInfo_ 中的 tiling data 指针
+    const_cast<LaunchArgInfo&>(argInfo_).UpdateTilingDataPtr(GetExtendedTilingBuffer()->Data());
 
     placeHolderInfo_.emplace_back(aclrtPlaceHolderInfo{
         static_cast<decltype(rtArg_.placeHolderInfoPtr->addrOffset)>(PtrOffset(rtArg_.args, hostAddr_)),
         static_cast<decltype(rtArg_.placeHolderInfoPtr->dataOffset)>(PtrOffset(rtArg_.args, dataStart)) });
     tensorOffset_.push_back(PtrOffset(rtArg_.args, hostAddr_) / PTR_SIZE);
     hostAddr_++;
-    OP_CHECK(GetExtendedTilingBuffer()->Seek(alignLen - hostDataSize) == ACLNN_SUCCESS,
-        OP_LOGE(ACLNN_ERR_INNER, "failed to seek buffer, len %zu.", alignLen - hostDataSize), return ACLNN_ERR_INNER);
+    OP_CHECK(GetExtendedTilingBuffer()->SeekArgs(alignLen - hostDataSize) == ACLNN_SUCCESS,
+        OP_LOGE(ACLNN_ERR_INNER, "failed to seek args buffer, len %zu.", alignLen - hostDataSize), return ACLNN_ERR_INNER);
     return ACLNN_SUCCESS;
 }
 
@@ -413,15 +435,17 @@ aclnnStatus RtsArg::AppendDevicePtrArg(const aclTensorList *tensors, size_t data
     size_t hostDataSize = dataSize + tensors->Size() * PTR_SIZE;
     size_t alignSize = AlignSize(hostDataSize, HOST_VALUE_ALIGNMENT);
 
-    // Record data start position before writing to avoid unsigned integer wraparound
-    void *dataStart = GetExtendedTilingBuffer()->Data();
+    // Record data start position before writing (in args region)
+    void *dataStart = static_cast<uint8_t *>(GetExtendedTilingBuffer()->ArgsData()) +
+                      GetExtendedTilingBuffer()->ArgsSize();
 
     int64_t *dataPtr = PtrCastTo<int64_t>(dataStart);
-    OP_CHECK(GetExtendedTilingBuffer()->Seek(dataSize) == ACLNN_SUCCESS,
-        OP_LOGE(ACLNN_ERR_INNER, "failed to seek buffer, len %zu.", dataSize), return ACLNN_ERR_INNER);
-    int64_t *devicePtr = reinterpret_cast<int64_t *>(GetExtendedTilingBuffer()->Data());
-    OP_CHECK(GetExtendedTilingBuffer()->Seek(tensors->Size() * PTR_SIZE) == ACLNN_SUCCESS,
-        OP_LOGE(ACLNN_ERR_INNER, "failed to seek buffer, len %zu.", tensors->Size() * PTR_SIZE),
+    OP_CHECK(GetExtendedTilingBuffer()->SeekArgs(dataSize) == ACLNN_SUCCESS,
+        OP_LOGE(ACLNN_ERR_INNER, "failed to seek args buffer, len %zu.", dataSize), return ACLNN_ERR_INNER);
+    int64_t *devicePtr = reinterpret_cast<int64_t *>(static_cast<uint8_t *>(GetExtendedTilingBuffer()->ArgsData()) +
+                                                      GetExtendedTilingBuffer()->ArgsSize());
+    OP_CHECK(GetExtendedTilingBuffer()->SeekArgs(tensors->Size() * PTR_SIZE) == ACLNN_SUCCESS,
+        OP_LOGE(ACLNN_ERR_INNER, "failed to seek args buffer, len %zu.", tensors->Size() * PTR_SIZE),
         return ACLNN_ERR_INNER);
     *dataPtr++ = dataSize;
     for (size_t i = 0; i < tensors->Size(); i++) {
@@ -444,17 +468,21 @@ aclnnStatus RtsArg::AppendDevicePtrArg(const aclTensorList *tensors, size_t data
     }
     if (alignSize > hostDataSize) {
         OP_CHECK(
-            (memset_s(GetExtendedTilingBuffer()->Data(), alignSize - hostDataSize, 0, alignSize - hostDataSize) == EOK),
+            (memset_s(static_cast<uint8_t *>(GetExtendedTilingBuffer()->ArgsData()) + GetExtendedTilingBuffer()->ArgsSize(),
+                      alignSize - hostDataSize, 0, alignSize - hostDataSize) == EOK),
             OP_LOGW("Failed to memset."),
             ;);
     }
+
+    // 扩容后需要更新 tiling data 指针
+    const_cast<LaunchArgInfo&>(argInfo_).UpdateTilingDataPtr(GetExtendedTilingBuffer()->Data());
 
     placeHolderInfo_.emplace_back(aclrtPlaceHolderInfo{
         static_cast<decltype(rtArg_.placeHolderInfoPtr->addrOffset)>(PtrOffset(rtArg_.args, hostAddr_)),
         static_cast<decltype(rtArg_.placeHolderInfoPtr->dataOffset)>(PtrOffset(rtArg_.args, dataStart)) });
     hostAddr_++;
-    OP_CHECK(GetExtendedTilingBuffer()->Seek(alignSize - hostDataSize) == ACLNN_SUCCESS,
-        OP_LOGE(ACLNN_ERR_INNER, "failed to seek buffer, len %zu.", alignSize - hostDataSize), return ACLNN_ERR_INNER);
+    OP_CHECK(GetExtendedTilingBuffer()->SeekArgs(alignSize - hostDataSize) == ACLNN_SUCCESS,
+        OP_LOGE(ACLNN_ERR_INNER, "failed to seek args buffer, len %zu.", alignSize - hostDataSize), return ACLNN_ERR_INNER);
     return ACLNN_SUCCESS;
 }
 
@@ -463,7 +491,8 @@ aclnnStatus RtsArg::FinalizeArg()
     if (rtArg_.hasTiling != 0) {
         // append tiling addr
         rtArg_.tilingAddrOffset = static_cast<uint32_t>(PtrOffset(rtArg_.args, hostAddr_));
-        rtArg_.tilingDataOffset = static_cast<uint32_t>(PtrOffset(rtArg_.args, argInfo_.GetTilingData()));
+        // 使用更新后的 tiling data 指针
+        rtArg_.tilingDataOffset = static_cast<uint32_t>(GetExtendedTilingBuffer()->TilingDataOffset());
         placeHolderInfo_.emplace_back(aclrtPlaceHolderInfo{ rtArg_.tilingAddrOffset, rtArg_.tilingDataOffset });
         hostAddr_++;
     } else {
@@ -475,9 +504,10 @@ aclnnStatus RtsArg::FinalizeArg()
     AppendOverflowStatusAddr();
     rtArg_.placeHolderInfoPtr = placeHolderInfo_.data();
     rtArg_.placeHolderInfoNum = static_cast<uint32_t>(placeHolderInfo_.size());
-    rtArg_.argsSize = PtrOffset(rtArg_.args, GetExtendedTilingBuffer()->Data());
-    OP_LOGD("rtArg_.placeHolderInfoNum: %u, tiling addr offset: %u, data offset: %u", rtArg_.placeHolderInfoNum,
-        rtArg_.tilingAddrOffset, rtArg_.tilingDataOffset);
+    // argsSize 是从 args 开始到当前 tiling data 末尾的大小
+    rtArg_.argsSize = static_cast<uint32_t>(GetExtendedTilingBuffer()->TilingDataOffset());
+    OP_LOGD("rtArg_.placeHolderInfoNum: %u, tiling addr offset: %u, data offset: %u, argsSize: %u",
+        rtArg_.placeHolderInfoNum, rtArg_.tilingAddrOffset, rtArg_.tilingDataOffset, rtArg_.argsSize);
     return ACLNN_SUCCESS;
 }
 

@@ -61,6 +61,7 @@ void TilingCtxHolder::BuildTilingCtx()
     (void)memset_s(tilingCtxValue_, tilingValueSize, 0, tilingValueSize);
 
     // launch_args|tiling_data
+    // 初始分配：TilingData结构 + 默认args空间 + 最大tiling data空间
     size_t tilingDataSize = LAUNCH_ARG_SIZE + MAX_TILING_DATA_SIZE + sizeof(TilingData);
     ExtendedTilingBuffer *extendedBuffer = new (std::nothrow) ExtendedTilingBuffer();
     OP_CHECK(extendedBuffer != nullptr, OP_LOGE(ACLNN_ERR_INNER, "malloc failed. [%zu]", sizeof(ExtendedTilingBuffer)),
@@ -68,16 +69,25 @@ void TilingCtxHolder::BuildTilingCtx()
     aclnnStatus res = extendedBuffer->Init(tilingDataSize);
     OP_CHECK(res == ACLNN_SUCCESS, OP_LOGE(ACLNN_ERR_INNER, "failed to init extended buffer. [%zu]", tilingDataSize),
         return );
-    tilingData_ = static_cast<TilingData *>(extendedBuffer->Data());
+
+    // TilingData 结构放在缓冲区开头
+    tilingData_ = static_cast<TilingData *>(extendedBuffer->ArgsData());
     OP_CHECK(tilingData_ != nullptr, OP_LOGE(ACLNN_ERR_INNER, "get tiling data is nullptr."), return );
     tilingData_->capacity_ = MAX_TILING_DATA_SIZE;
     tilingData_->data_size_ = 0;
 
-    // reserve launch arg space for kernel args when launching.
-    extendedBuffer->Seek(sizeof(TilingData) + LAUNCH_ARG_SIZE);
+    // 设置 TilingData 指针引用，用于扩容时自动更新
+    extendedBuffer->SetTilingDataPtr(&tilingData_);
+
+    // 预留 TilingData 结构空间
+    extendedBuffer->SeekArgs(sizeof(TilingData), std::ios_base::beg);
+    // 预留 args 空间，args 空间可根据需要自动扩容
+    extendedBuffer->SeekArgs(LAUNCH_ARG_SIZE, std::ios_base::cur);
+    // 设置 tiling data 起始位置
+    extendedBuffer->Seek(0, std::ios_base::beg);
     tilingData_->data_ = extendedBuffer->Data();
     tilingData_->buffer_ = extendedBuffer;
-    OP_LOGI("TilingData: %p, cap: %zu", tilingData_, MAX_TILING_DATA_SIZE);
+    OP_LOGI("TilingData: %p, cap: %zu, argsOffset: %zu", tilingData_, MAX_TILING_DATA_SIZE, extendedBuffer->ArgsSize());
 
     workspaceSizeVec_ = gert::ContinuousVector::Create<size_t>(MAX_WORKSPACE_NUM);
     if (workspaceSizeVec_ == nullptr) {

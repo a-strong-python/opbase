@@ -182,6 +182,11 @@ public:
         tilingDataLen_ = dataSize;
     }
 
+    void UpdateTilingDataPtr(void *tilingData)
+    {
+        tilingData_ = tilingData;
+    }
+
     struct DevArgInfo {
         const aclTensor *tensor;
         void *devAddr;
