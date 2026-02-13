@@ -128,7 +128,12 @@ typename std::enable_if<IsContextType<T>(), std::string>::type GetOpInfo(T conte
         OP_LOGE_WITHOUT_REPORT(opName, ##__VA_ARGS__); \
         REPORT_INNER_ERR_MSG("EZ9999", ##__VA_ARGS__); \
     } while (0)
-
+#define REPORT_ERR_LOG(errCode, ...)                                  \
+    do {                                                              \
+        const std::vector<const char*> msgKey = {"message"};          \
+        const std::vector<const char*> msgvalue = {__VA_ARGS__};      \
+        REPORT_PREDEFINED_ERR_MSG(errCode.c_str(), msgKey, msgvalue); \
+    } while (0)
 /**
  * opName:string
  * index:int
@@ -136,13 +141,15 @@ typename std::enable_if<IsContextType<T>(), std::string>::type GetOpInfo(T conte
  * correctShape:string
  * errMessage:OP[opName] indexth input has incorrect shape[incorrectShape], it should be[correctShape].
  */
-#define OP_LOGE_WITH_INVALID_INPUT_SHAPE(opName, index, incorrectShape, correctShape)                      \
-    do {                                                                                                   \
-        std::string index_str = std::to_string(index);                                                     \
-        OP_LOGE_WITHOUT_REPORT(opName, "OP[%s] %sth input has incorrect shape[: %s], it should be[: %s].", \
-                               opName, index_str.c_str(), incorrectShape, correctShape);                   \
-        REPORT_INNER_ERR_MSG("EZ0001", "OP[%s] %sth input has incorrect shape[: %s], it should be[: %s].", \
-                             opName, index_str.c_str(), incorrectShape, correctShape);                     \
+#define OP_LOGE_WITH_INVALID_INPUT_SHAPE(opName, index, incorrectShape, correctShape)                                \
+    do {                                                                                                             \
+        std::string index_str = std::to_string(index);                                                               \
+        OP_LOGE_WITHOUT_REPORT(                                                                                      \
+            opName, "OP[%s] %sth input has incorrect shape[: %s], it should be[: %s].", opName, index_str.c_str(),   \
+            incorrectShape, correctShape);                                                                           \
+        REPORT_ERR_LOG(                                                                                              \
+            "EZ0001", "OP[%s] %sth input has incorrect shape[: %s], it should be[: %s].", opName, index_str.c_str(), \
+            incorrectShape, correctShape);                                                                           \
     } while (0)
 
 /**
@@ -152,12 +159,14 @@ typename std::enable_if<IsContextType<T>(), std::string>::type GetOpInfo(T conte
  * correctVal:string
  * errMessage:OP[opName] attr[: attrName], has incorrect value[: incorrectVal], it should be[: correctVal].
  */
-#define OP_LOGE_WITH_INVALID_ATTR(opName, attrName, incorrectVal, correctVal)                               \
-    do {                                                                                                    \
-        OP_LOGE_WITHOUT_REPORT(opName, "OP[%s] attr[: %s], has incorrect value[: %s], it should be[: %s].", \
-                               opName, attrName, incorrectVal, correctVal);                                 \
-        REPORT_INNER_ERR_MSG("EZ0002", "OP[%s] attr[: %s], has incorrect value[: %s], it should be[: %s].", \
-                             opName, attrName, incorrectVal, correctVal);                                   \
+#define OP_LOGE_WITH_INVALID_ATTR(opName, attrName, incorrectVal, correctVal)                                \
+    do {                                                                                                     \
+        OP_LOGE_WITHOUT_REPORT(                                                                              \
+            opName, "OP[%s] attr[: %s], has incorrect value[: %s], it should be[: %s].", opName, attrName,   \
+            incorrectVal, correctVal);                                                                       \
+        REPORT_ERR_LOG(                                                                                      \
+            "EZ0002", "OP[%s] attr[: %s], has incorrect value[: %s], it should be[: %s].", opName, attrName, \
+            incorrectVal, correctVal);                                                                       \
     } while (0)
 
 /**
@@ -167,12 +176,14 @@ typename std::enable_if<IsContextType<T>(), std::string>::type GetOpInfo(T conte
  * correctSize:string
  * errMessage:OP[opName] attr[: attrName], has incorrect size[: incorrectSize], it should be[: correctSize].
  */
-#define OP_LOGE_WITH_INVALID_ATTR_SIZE(opName, attrName, incorrectSize, correctSize)                       \
-    do {                                                                                                   \
-        OP_LOGE_WITHOUT_REPORT(opName, "OP[%s] attr[: %s], has incorrect size[: %s], it should be[: %s].", \
-                               opName, attrName, incorrectSize, correctSize);                              \
-        REPORT_INNER_ERR_MSG("EZ0003", "OP[%s] attr[: %s], has incorrect size[: %s], it should be[: %s].", \
-                             opName, attrName, incorrectSize, correctSize);                                \
+#define OP_LOGE_WITH_INVALID_ATTR_SIZE(opName, attrName, incorrectSize, correctSize)                        \
+    do {                                                                                                    \
+        OP_LOGE_WITHOUT_REPORT(                                                                             \
+            opName, "OP[%s] attr[: %s], has incorrect size[: %s], it should be[: %s].", opName, attrName,   \
+            incorrectSize, correctSize);                                                                    \
+        REPORT_ERR_LOG(                                                                                     \
+            "EZ0003", "OP[%s] attr[: %s], has incorrect size[: %s], it should be[: %s].", opName, attrName, \
+            incorrectSize, correctSize);                                                                    \
     } while (0)
 
 /**
@@ -183,7 +194,7 @@ typename std::enable_if<IsContextType<T>(), std::string>::type GetOpInfo(T conte
 #define OP_LOGE_WITH_INVALID_INPUT(opName, paramName)                                 \
     do {                                                                              \
         OP_LOGE_WITHOUT_REPORT(opName, "OP[%s] get [%s] failed.", opName, paramName); \
-        REPORT_INNER_ERR_MSG("EZ0004", "OP[%s] get [%s] failed.", opName, paramName); \
+        REPORT_ERR_LOG("EZ0004", "OP[%s] get [%s] failed.", opName, paramName);       \
     } while (0)
 
 /**
@@ -193,13 +204,15 @@ typename std::enable_if<IsContextType<T>(), std::string>::type GetOpInfo(T conte
  * correctSize:string
  * errMessage:OP[opName] indexth input has incorrect shape size[: incorrectSize], it should be[: correctSize].
  */
-#define OP_LOGE_WITH_INVALID_INPUT_SHAPESIZE(opName, index, incorrectSize, correctSize)                         \
-    do {                                                                                                        \
-        std::string index_str = std::to_string(index);                                                          \
-        OP_LOGE_WITHOUT_REPORT(opName, "OP[%s] %sth input has incorrect shape size[: %s], it should be[: %s].", \
-                               opName, index_str.c_str(), incorrectSize, correctSize);                          \
-        REPORT_INNER_ERR_MSG("EZ0005", "OP[%s] %sth input has incorrect shape size[: %s], it should be[: %s].", \
-                             opName, index_str.c_str(), incorrectSize, correctSize);                            \
+#define OP_LOGE_WITH_INVALID_INPUT_SHAPESIZE(opName, index, incorrectSize, correctSize)                \
+    do {                                                                                               \
+        std::string index_str = std::to_string(index);                                                 \
+        OP_LOGE_WITHOUT_REPORT(                                                                        \
+            opName, "OP[%s] %sth input has incorrect shape size[: %s], it should be[: %s].", opName,   \
+            index_str.c_str(), incorrectSize, correctSize);                                            \
+        REPORT_ERR_LOG(                                                                                \
+            "EZ0005", "OP[%s] %sth input has incorrect shape size[: %s], it should be[: %s].", opName, \
+            index_str.c_str(), incorrectSize, correctSize);                                            \
     } while (0)
 
 /**
@@ -209,12 +222,14 @@ typename std::enable_if<IsContextType<T>(), std::string>::type GetOpInfo(T conte
  * expectedFormatList:string
  * errMessage:OP[opName] paramName has incorrect format[: dataFormat], it should be expectedFormatList.
  */
-#define OP_LOGE_WITH_INVALID_INPUT_FORMAT(opName, paramName, dataFormat, expectedFormatList)     \
-    do {                                                                                         \
-        OP_LOGE_WITHOUT_REPORT(opName, "OP[%s] %s has incorrect format[: %s], it should be %s.", \
-                               opName, paramName, dataFormat, expectedFormatList);               \
-        REPORT_INNER_ERR_MSG("EZ0006", "OP[%s] %s has incorrect format[: %s], it should be %s.", \
-                             opName, paramName, dataFormat, expectedFormatList);                 \
+#define OP_LOGE_WITH_INVALID_INPUT_FORMAT(opName, paramName, dataFormat, expectedFormatList)                   \
+    do {                                                                                                       \
+        OP_LOGE_WITHOUT_REPORT(                                                                                \
+            opName, "OP[%s] %s has incorrect format[: %s], it should be %s.", opName, paramName, dataFormat,   \
+            expectedFormatList);                                                                               \
+        REPORT_ERR_LOG(                                                                                        \
+            "EZ0006", "OP[%s] %s has incorrect format[: %s], it should be %s.", opName, paramName, dataFormat, \
+            expectedFormatList);                                                                               \
     } while (0)
 
 /**
@@ -224,12 +239,14 @@ typename std::enable_if<IsContextType<T>(), std::string>::type GetOpInfo(T conte
  * expectedDtypeList:string
  * errMessage:OP[opName] paramName has incorrect dtype[: dataDtype], it should be expectedDtypeList.
  */
-#define OP_LOGE_WITH_INVALID_INPUT_DTYPE(opName, paramName, dataDtype, expectedDtypeList)       \
-    do {                                                                                        \
-        OP_LOGE_WITHOUT_REPORT(opName, "OP[%s] %s has incorrect dtype[: %s], it should be %s.", \
-                               opName, paramName, dataDtype, expectedDtypeList);                \
-        REPORT_INNER_ERR_MSG("EZ0007", "OP[%s] %s has incorrect dtype[: %s], it should be %s.", \
-                             opName, paramName, dataDtype, expectedDtypeList);                  \
+#define OP_LOGE_WITH_INVALID_INPUT_DTYPE(opName, paramName, dataDtype, expectedDtypeList)                    \
+    do {                                                                                                     \
+        OP_LOGE_WITHOUT_REPORT(                                                                              \
+            opName, "OP[%s] %s has incorrect dtype[: %s], it should be %s.", opName, paramName, dataDtype,   \
+            expectedDtypeList);                                                                              \
+        REPORT_ERR_LOG(                                                                                      \
+            "EZ0007", "OP[%s] %s has incorrect dtype[: %s], it should be %s.", opName, paramName, dataDtype, \
+            expectedDtypeList);                                                                              \
     } while (0)
 
 #define OP_LOGD(opName, ...) D_OP_LOGD(Ops::Base::GetOpInfo(opName), __VA_ARGS__)
