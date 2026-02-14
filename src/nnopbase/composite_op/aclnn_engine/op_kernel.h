@@ -606,7 +606,7 @@ public:
                                                  *args->GetOpArg(op::OP_OUTPUT_ARG), taskType,
                                                  GetThreadLocalContext().profilingInfoId_.summaryItemId_);
             }
-            ReportOpAttrInfo(args, GetThreadLocalContext().profilingInfoId_.summaryItemId_);
+            ReportOpAttrInfo(args, ().profilingInfoId_.summaryItemId_);
         }
         if (GetThreadLocalContext().cacheOpInfoSwitch_) {
             TaskInfo taskInfo = GetTaskInfo(*(res->tilingKey_), args);
