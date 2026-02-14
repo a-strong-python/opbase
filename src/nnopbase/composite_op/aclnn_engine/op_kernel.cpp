@@ -660,6 +660,8 @@ uint64_t OpKernelBin::GetAttrId(OpArgContext *args)
         attrStrId +=
             std::string("IsStaticKernel:") + (binType_ == BinType::STATIC_BIN ? std::string("true")
                                                                               : std::string("false"));
+        std::cout << "attrStrId is: " << attrStrId << std::endl;
+        std::cout << "attrStrId.size() is: " << attrStrId.size() << std::endl;
         aclGraphAttrId = MsprofGetHashId(attrStrId.c_str(), attrStrId.size());
     }
     return aclGraphAttrId;
