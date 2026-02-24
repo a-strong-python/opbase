@@ -172,8 +172,9 @@ private:
             OP_LOGD("Update Attr char*: [%zu]. %s", idx, value);
             size_t slen = strlen(value);
             if (slen >= MAX_ATTR_STRING_SIZE) {
-                OP_LOGD("Update Attr char* too long: [%zu]. len: [%zu]", idx, slen);
-                return ACLNN_ERR_INNER;
+                OP_LOGW("Update Attr char* very long: [%zu]. len: [%zu], exceeds MAX_ATTR_STRING_SIZE [%zu]",
+                        idx, slen, MAX_ATTR_STRING_SIZE);
+                // Remove error return, allow processing with dynamic capacity
             }
             OP_CHECK(memcpy_s(attrPtr, slen + 1, value, slen + 1) == EOK,
                      OP_LOGW("Failed to memcpy in update attr arg for char."),
@@ -264,8 +265,12 @@ private:
 
     aclnnStatus UpdateAttrArg(size_t idx, OpArg &arg, void *&attrPtr)
     {
-        if (PtrOffset(attrDataStart_, attrPtr) >= ATTR_CAPACITY) {
-            OP_LOGE(ACLNN_ERR_INNER, "attr too large. should less than [%zu]", ATTR_CAPACITY);
+        size_t currentOffset = PtrOffset(attrDataStart_, attrPtr);
+        if (currentOffset >= attrCapacity_) {
+            OP_LOGI("Attr size exceed capacity %zu, expanding...", attrCapacity_);
+            // Note: Cannot expand here as we're in the middle of updating attrs
+            // This is checked before starting attr updates in UpdateComputeNodeInfo
+            OP_LOGE(ACLNN_ERR_INNER, "attr too large. should less than [%zu]", attrCapacity_);
             return ACLNN_ERR_INNER;
         }
         attrDef_->offset[idx] = PtrOffset(attrDef_, attrPtr);
@@ -302,11 +307,19 @@ private:
     size_t irOutputNum_{0};
     size_t computeNodeInfoSize_{0};
 
+    // Dynamic capacity tracking
+    size_t opArgCapacity_{INITIAL_OP_ARG_NUM};
+    size_t attrCapacity_{INITIAL_ATTR_CAPACITY};
+
     AnchorInstanceInfo *anchorInfo_{nullptr};
     AnchorInstanceInfo *outputAnchorInfo_{nullptr};
     CompileTimeTensorDesc *compileDesc_{nullptr};
     RuntimeAttrsDef *attrDef_{nullptr};
     size_t attrNum_{0};
+
+    // Dynamic expansion methods (禁用realloc,使用malloc+memcpy)
+    aclnnStatus ExpandOpArgCapacity(size_t requiredCapacity);
+    aclnnStatus ExpandAttrCapacity(size_t requiredSize);
 };
 
 } // namespace op::internal

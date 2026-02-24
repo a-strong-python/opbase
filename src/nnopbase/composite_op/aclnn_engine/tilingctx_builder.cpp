@@ -48,11 +48,11 @@ constexpr size_t DETERMINISTIC_IDX = 2;
 void TilingCtxHolder::BuildTilingCtx()
 {
     // +1 for compiled info struct
-    size_t tilingCtxSize = sizeof(AsyncAnyValue *) * (MAX_OP_ARG_NUM + TILING_INPUT_OTHER_NUM + tilingOutputNum_) +
+    tilingCtxSize_ = sizeof(AsyncAnyValue *) * (ctxOpArgCapacity_ + TILING_INPUT_OTHER_NUM + tilingOutputNum_) +
         sizeof(KernelRunContext);
-    tilingCtx_ = static_cast<KernelRunContext *>(malloc(tilingCtxSize));
-    OP_CHECK(tilingCtx_ != nullptr, OP_LOGE(ACLNN_ERR_INNER, "malloc failed. [%zu]", tilingCtxSize), return );
-    (void)memset_s(tilingCtx_, tilingCtxSize, 0, tilingCtxSize);
+    tilingCtx_ = static_cast<KernelRunContext *>(malloc(tilingCtxSize_));
+    OP_CHECK(tilingCtx_ != nullptr, OP_LOGE(ACLNN_ERR_INNER, "malloc failed. [%zu]", tilingCtxSize_), return );
+    (void)memset_s(tilingCtx_, tilingCtxSize_, 0, tilingCtxSize_);
     tilingCtx_->output_size = tilingOutputNum_;
 
     size_t tilingValueSize = sizeof(AsyncAnyValue) * tilingOutputNum_;
@@ -104,6 +104,20 @@ aclnnStatus TilingCtxHolder::UpdateTilingCtx(const KernelContextHolder *kernelCt
 {
     CHECK_COND(kernelCtx != nullptr, ACLNN_ERR_RUNTIME_ERROR, "kernelCtx is NULL");
     CHECK_COND(tilingParseCtx != nullptr, ACLNN_ERR_RUNTIME_ERROR, "tilingParseCtx is NULL");
+
+    // Check if we need to expand capacity
+    size_t opInputNum = kernelCtx->inputNum_;
+    size_t opOutputNum = kernelCtx->outputNum_;
+    size_t requiredCapacity = opInputNum + opOutputNum + TILING_INPUT_OTHER_NUM + tilingOutputNum_;
+    if (requiredCapacity > ctxOpArgCapacity_) {
+        OP_LOGI("Tiling context capacity %zu insufficient, need %zu, expanding...",
+                ctxOpArgCapacity_, requiredCapacity);
+        aclnnStatus ret = ExpandTilingCtxCapacity(requiredCapacity);
+        if (ret != ACLNN_SUCCESS) {
+            OP_LOGE(ACLNN_ERR_INNER, "Failed to expand tiling context capacity.");
+            return ACLNN_ERR_INNER;
+        }
+    }
     // Reset tiling data.
     tilingData_->data_size_ = 0;
     *tilingOutput_.atomicCleanFlag_ = false;
@@ -115,9 +129,6 @@ aclnnStatus TilingCtxHolder::UpdateTilingCtx(const KernelContextHolder *kernelCt
 
     tilingCtx_->compute_node_info = kernelCtx->computeNodeInfo_;
     tilingCtx_->kernel_extend_info = &kernelCtx->kernelExtendInfo_;
-
-    size_t opInputNum = kernelCtx->inputNum_;
-    size_t opOutputNum = kernelCtx->outputNum_;
     // + 5 for tiling compile info parsed struct,platform,tilingfunc,deterministic,deterministicLevel
     size_t tilingInputNum = opInputNum + opOutputNum + TILING_INPUT_OTHER_NUM;
     tilingOutput_.inputNum_ = opInputNum;
@@ -156,6 +167,20 @@ aclnnStatus TilingCtxHolder::UpdateTilingCtx(const KernelContextHolder *kernelCt
 aclnnStatus TilingCtxHolder::UpdateTilingCtx(const KernelContextHolder *kernelCtx)
 {
     CHECK_COND(kernelCtx != nullptr, ACLNN_ERR_RUNTIME_ERROR, "kernelCtx is NULL");
+
+    // Check if we need to expand capacity
+    size_t opInputNum = kernelCtx->inputNum_;
+    size_t opOutputNum = kernelCtx->outputNum_;
+    size_t requiredCapacity = opInputNum + opOutputNum + TILING_INPUT_OTHER_NUM + tilingOutputNum_;
+    if (requiredCapacity > ctxOpArgCapacity_) {
+        OP_LOGI("Tiling context capacity %zu insufficient, need %zu, expanding...",
+                ctxOpArgCapacity_, requiredCapacity);
+        aclnnStatus ret = ExpandTilingCtxCapacity(requiredCapacity);
+        if (ret != ACLNN_SUCCESS) {
+            OP_LOGE(ACLNN_ERR_INNER, "Failed to expand tiling context capacity.");
+            return ACLNN_ERR_INNER;
+        }
+    }
     // Reset tiling data.
     tilingData_->data_size_ = 0;
     *tilingOutput_.atomicCleanFlag_ = false;
@@ -168,8 +193,6 @@ aclnnStatus TilingCtxHolder::UpdateTilingCtx(const KernelContextHolder *kernelCt
     tilingCtx_->compute_node_info = kernelCtx->computeNodeInfo_;
     tilingCtx_->kernel_extend_info = &kernelCtx->kernelExtendInfo_;
 
-    size_t opInputNum = kernelCtx->inputNum_;
-    size_t opOutputNum = kernelCtx->outputNum_;
     // + 4 for tiling compile info parsed struct,platform,tilingfunc,deterministic
     size_t tilingInputNum = opInputNum + opOutputNum + TILING_INPUT_OTHER_NUM;
     tilingOutput_.inputNum_ = opInputNum;
@@ -198,5 +221,50 @@ TilingCtxHolder::~TilingCtxHolder()
     FREE(tilingCtxValue_);
     delete (tilingData_->buffer_);
 }
+
+aclnnStatus TilingCtxHolder::ExpandTilingCtxCapacity(size_t requiredCapacity)
+{
+    // Vector-style growth: double the capacity until it meets the requirement
+    constexpr size_t DOUBLE = 2;
+    size_t newCapacity = ctxOpArgCapacity_;
+    while (newCapacity < requiredCapacity) {
+        newCapacity *= DOUBLE;
+    }
+
+    OP_LOGI("Expanding tiling context capacity from %zu to %zu", ctxOpArgCapacity_, newCapacity);
+
+    // Calculate new size
+    size_t newCtxSize = sizeof(AsyncAnyValue *) * (newCapacity + TILING_INPUT_OTHER_NUM + tilingOutputNum_) +
+        sizeof(KernelRunContext);
+
+    // Allocate new context (禁用realloc, 使用malloc+memcpy)
+    KernelRunContext *newCtx = static_cast<KernelRunContext *>(malloc(newCtxSize));
+    OP_CHECK(newCtx != nullptr,
+        OP_LOGE(ACLNN_ERR_INNER, "Failed to malloc new tilingCtx. size: %zu", newCtxSize),
+        return ACLNN_ERR_INNER);
+
+    // Copy old data and zero out new space
+    OP_CHECK(memcpy_s(newCtx, newCtxSize, tilingCtx_, tilingCtxSize_) == EOK,
+        OP_LOGE(ACLNN_ERR_INNER, "Failed to memcpy tilingCtx."),
+        free(newCtx);
+        return ACLNN_ERR_INNER);
+
+    // Zero out the newly allocated space
+    size_t additionalSize = newCtxSize - tilingCtxSize_;
+    if (additionalSize > 0) {
+        (void)memset_s(static_cast<uint8_t *>(static_cast<void *>(newCtx)) + tilingCtxSize_,
+                      additionalSize, 0, additionalSize);
+    }
+
+    // Free old memory and update pointer
+    free(tilingCtx_);
+    tilingCtx_ = newCtx;
+    tilingCtxSize_ = newCtxSize;
+    ctxOpArgCapacity_ = newCapacity;
+
+    OP_LOGI("Successfully expanded tiling context capacity to %zu", ctxOpArgCapacity_);
+    return ACLNN_SUCCESS;
+}
+
 } // namespace internal
 } // namespace op

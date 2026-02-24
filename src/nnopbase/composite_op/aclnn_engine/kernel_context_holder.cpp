@@ -19,9 +19,9 @@ namespace op::internal {
 void KernelContextHolder::BuildComputeNodeInfo()
 {
     computeNodeInfoSize_ = sizeof(ComputeNodeInfo)
-        + sizeof(AnchorInstanceInfo) * MAX_OP_ARG_NUM
-        + sizeof(CompileTimeTensorDesc) * MAX_OP_ARG_NUM
-        + sizeof(RuntimeAttrsDef) + ATTR_CAPACITY;
+        + sizeof(AnchorInstanceInfo) * opArgCapacity_
+        + sizeof(CompileTimeTensorDesc) * opArgCapacity_
+        + sizeof(RuntimeAttrsDef) + attrCapacity_;
     computeNodeInfo_ = static_cast<ComputeNodeInfo *>(malloc(computeNodeInfoSize_));
     if (computeNodeInfo_ == nullptr) {
         return;
@@ -32,7 +32,7 @@ void KernelContextHolder::BuildComputeNodeInfo()
 
 void KernelContextHolder::BuildOpInOutArg()
 {
-    size_t sz = sizeof(AsyncAnyValue) * MAX_OP_ARG_NUM;
+    size_t sz = sizeof(AsyncAnyValue) * opArgCapacity_;
     opInArg_ = static_cast<AsyncAnyValue *>(malloc(sz));
     if (opInArg_ == nullptr) {
         return;
@@ -83,9 +83,14 @@ aclnnStatus KernelContextHolder::UpdateInputArg(size_t idx, const aclTensor *ten
         }
     }
 #endif
-    if (inputNum_ >= MAX_OP_ARG_NUM) {
-        OP_LOGE(ACLNN_ERR_INNER, "Too many input args, %zu", MAX_OP_ARG_NUM);
-        return ACLNN_ERR_INNER;
+    if (inputNum_ >= opArgCapacity_) {
+        OP_LOGI("Input args exceed capacity %zu, expanding...", opArgCapacity_);
+        aclnnStatus ret = ExpandOpArgCapacity(inputNum_ + 1);
+        if (ret != ACLNN_SUCCESS) {
+            OP_LOGE(ACLNN_ERR_INNER, "Failed to expand op arg capacity. current: %zu, required: %zu",
+                    opArgCapacity_, inputNum_ + 1);
+            return ACLNN_ERR_INNER;
+        }
     }
     anchorInfo_[idx].instance_start_ = inputNum_;
     anchorInfo_[idx].instantiation_num_ = 1;
@@ -138,10 +143,14 @@ aclnnStatus KernelContextHolder::UpdateOutputArg(size_t idx, const aclTensor *te
         OP_LOGI("Update Output Arg Tensor List is Null [%zu]", idx);
         return ACLNN_SUCCESS;
     }
-    if (inputNum_ + outputNum_ >= MAX_OP_ARG_NUM) {
-        OP_LOGE(ACLNN_ERR_INNER, "Too many input/output args, allow:%zu. input: %zu, output: %zu",
-                MAX_OP_ARG_NUM, inputNum_, outputNum_);
-        return ACLNN_ERR_INNER;
+    if (inputNum_ + outputNum_ >= opArgCapacity_) {
+        OP_LOGI("Output args exceed capacity %zu, expanding...", opArgCapacity_);
+        aclnnStatus ret = ExpandOpArgCapacity(inputNum_ + outputNum_ + 1);
+        if (ret != ACLNN_SUCCESS) {
+            OP_LOGE(ACLNN_ERR_INNER, "Failed to expand op arg capacity. current: %zu, required: %zu",
+                    opArgCapacity_, inputNum_ + outputNum_ + 1);
+            return ACLNN_ERR_INNER;
+        }
     }
 #ifdef DEBUG
     OP_LOGD("Update Output Arg Tensor: [%zu]. %s", idx, tensor->ToString().GetString());
@@ -252,6 +261,165 @@ KernelContextHolder::~KernelContextHolder()
 {
     FREE(computeNodeInfo_);
     FREE(opInArg_);
+}
+
+aclnnStatus KernelContextHolder::ExpandOpArgCapacity(size_t requiredCapacity)
+{
+    // Vector-style growth: double the capacity until it meets the requirement
+    constexpr size_t DOUBLE = 2;
+    size_t newCapacity = opArgCapacity_;
+    while (newCapacity < requiredCapacity) {
+        newCapacity *= DOUBLE;
+    }
+
+    OP_LOGI("Expanding op arg capacity from %zu to %zu", opArgCapacity_, newCapacity);
+
+    // Calculate new sizes
+    size_t oldComputeNodeInfoSize = computeNodeInfoSize_;
+    size_t newComputeNodeInfoSize = sizeof(ComputeNodeInfo)
+        + sizeof(AnchorInstanceInfo) * newCapacity
+        + sizeof(CompileTimeTensorDesc) * newCapacity
+        + sizeof(RuntimeAttrsDef) + attrCapacity_;
+
+    // Allocate new computeNodeInfo (禁用realloc, 使用malloc+memcpy)
+    ComputeNodeInfo *newComputeNodeInfo = static_cast<ComputeNodeInfo *>(malloc(newComputeNodeInfoSize));
+    OP_CHECK(newComputeNodeInfo != nullptr,
+        OP_LOGE(ACLNN_ERR_INNER, "Failed to malloc new computeNodeInfo. size: %zu", newComputeNodeInfoSize),
+        return ACLNN_ERR_INNER);
+
+    // Copy old data and zero out new space
+    OP_CHECK(memcpy_s(newComputeNodeInfo, newComputeNodeInfoSize, computeNodeInfo_, oldComputeNodeInfoSize) == EOK,
+        OP_LOGE(ACLNN_ERR_INNER, "Failed to memcpy computeNodeInfo."),
+        free(newComputeNodeInfo);
+        return ACLNN_ERR_INNER);
+
+    // Zero out the newly allocated space
+    size_t additionalSize = newComputeNodeInfoSize - oldComputeNodeInfoSize;
+    if (additionalSize > 0) {
+        (void)memset_s(static_cast<uint8_t *>(static_cast<void *>(newComputeNodeInfo)) + oldComputeNodeInfoSize,
+                      additionalSize, 0, additionalSize);
+    }
+
+    // Allocate new opInArg array (禁用realloc, 使用malloc+memcpy)
+    size_t oldOpInArgSize = sizeof(AsyncAnyValue) * opArgCapacity_;
+    size_t newOpInArgSize = sizeof(AsyncAnyValue) * newCapacity;
+    AsyncAnyValue *newOpInArg = static_cast<AsyncAnyValue *>(malloc(newOpInArgSize));
+    OP_CHECK(newOpInArg != nullptr,
+        OP_LOGE(ACLNN_ERR_INNER, "Failed to malloc new opInArg. size: %zu", newOpInArgSize),
+        free(newComputeNodeInfo);
+        return ACLNN_ERR_INNER);
+
+    // Copy old data and zero out new space
+    OP_CHECK(memcpy_s(newOpInArg, newOpInArgSize, opInArg_, oldOpInArgSize) == EOK,
+        OP_LOGE(ACLNN_ERR_INNER, "Failed to memcpy opInArg."),
+        free(newComputeNodeInfo);
+        free(newOpInArg);
+        return ACLNN_ERR_INNER);
+
+    // Zero out the newly allocated space
+    if (newCapacity > opArgCapacity_) {
+        (void)memset_s(static_cast<uint8_t *>(static_cast<void *>(newOpInArg)) + oldOpInArgSize,
+                      newOpInArgSize - oldOpInArgSize, 0, newOpInArgSize - oldOpInArgSize);
+    }
+
+    // Update pointers based on new memory layout
+    ComputeNodeInfo *oldComputeNodeInfo = computeNodeInfo_;
+    computeNodeInfo_ = newComputeNodeInfo;
+    computeNodeInfoSize_ = newComputeNodeInfoSize;
+
+    // Recalculate internal pointers based on new computeNodeInfo
+    anchorInfo_ = PtrCastTo<AnchorInstanceInfo>(&computeNodeInfo_->place_holder);
+    compileDesc_ = PtrCastTo<CompileTimeTensorDesc>(anchorInfo_ + irInputNum_);
+    UpdateAttrDefOffset(inputNum_ + outputNum_, attrNum_);
+    outputAnchorInfo_ = PtrCastTo<AnchorInstanceInfo>(
+        static_cast<uint8_t *>(static_cast<void *>(attrDataStart_)) + attrCapacity_);
+
+    // Free old memory
+    free(oldComputeNodeInfo);
+    free(opInArg_);
+
+    // Update opInArg pointer and capacity
+    opInArg_ = newOpInArg;
+    opArgCapacity_ = newCapacity;
+
+    OP_LOGI("Successfully expanded op arg capacity to %zu", opArgCapacity_);
+    return ACLNN_SUCCESS;
+}
+
+aclnnStatus KernelContextHolder::ExpandAttrCapacity(size_t requiredSize)
+{
+    // Vector-style growth: double the capacity until it meets the requirement
+    constexpr size_t DOUBLE = 2;
+    size_t newCapacity = attrCapacity_;
+    while (newCapacity < requiredSize) {
+        newCapacity *= DOUBLE;
+    }
+
+    OP_LOGI("Expanding attr capacity from %zu to %zu", attrCapacity_, newCapacity);
+
+    // Calculate new sizes
+    size_t oldComputeNodeInfoSize = computeNodeInfoSize_;
+    size_t newComputeNodeInfoSize = sizeof(ComputeNodeInfo)
+        + sizeof(AnchorInstanceInfo) * opArgCapacity_
+        + sizeof(CompileTimeTensorDesc) * opArgCapacity_
+        + sizeof(RuntimeAttrsDef) + newCapacity;
+
+    // Allocate new computeNodeInfo (禁用realloc, 使用malloc+memcpy)
+    ComputeNodeInfo *newComputeNodeInfo = static_cast<ComputeNodeInfo *>(malloc(newComputeNodeInfoSize));
+    OP_CHECK(newComputeNodeInfo != nullptr,
+        OP_LOGE(ACLNN_ERR_INNER, "Failed to malloc new computeNodeInfo. size: %zu", newComputeNodeInfoSize),
+        return ACLNN_ERR_INNER);
+
+    // Copy old data and zero out new space
+    OP_CHECK(memcpy_s(newComputeNodeInfo, newComputeNodeInfoSize, computeNodeInfo_, oldComputeNodeInfoSize) == EOK,
+        OP_LOGE(ACLNN_ERR_INNER, "Failed to memcpy computeNodeInfo."),
+        free(newComputeNodeInfo);
+        return ACLNN_ERR_INNER);
+
+    // Zero out the newly allocated space
+    size_t additionalSize = newComputeNodeInfoSize - oldComputeNodeInfoSize;
+    if (additionalSize > 0) {
+        (void)memset_s(static_cast<uint8_t *>(static_cast<void *>(newComputeNodeInfo)) + oldComputeNodeInfoSize,
+                      additionalSize, 0, additionalSize);
+    }
+
+    // Calculate offset for copying attr data (before updating pointers)
+    ComputeNodeInfo *oldComputeNodeInfoPtr = computeNodeInfo_;
+    size_t oldAttrDataOffset = PtrOffset(oldComputeNodeInfoPtr, attrDataStart_);
+
+    // Update pointers based on new memory layout
+    computeNodeInfo_ = newComputeNodeInfo;
+    computeNodeInfoSize_ = newComputeNodeInfoSize;
+
+    // Recalculate internal pointers based on new computeNodeInfo
+    anchorInfo_ = PtrCastTo<AnchorInstanceInfo>(&computeNodeInfo_->place_holder);
+    compileDesc_ = PtrCastTo<CompileTimeTensorDesc>(anchorInfo_ + irInputNum_);
+    UpdateAttrDefOffset(inputNum_ + outputNum_, attrNum_);
+    outputAnchorInfo_ = PtrCastTo<AnchorInstanceInfo>(
+        static_cast<uint8_t *>(static_cast<void *>(attrDataStart_)) + newCapacity);
+
+    // Copy attr data if there's any current attr size
+    size_t currentAttrSize = computeNodeInfo_->attr_size_;
+    if (currentAttrSize > 0) {
+        // Copy attr data from old buffer to new buffer
+        void *srcAttrData = static_cast<uint8_t *>(static_cast<void *>(oldComputeNodeInfoPtr)) + oldAttrDataOffset;
+        void *dstAttrData = attrDataStart_;
+
+        // Copy the actual attr data
+        OP_CHECK(memcpy_s(dstAttrData, newCapacity, srcAttrData, currentAttrSize) == EOK,
+            OP_LOGE(ACLNN_ERR_INNER, "Failed to memcpy attr data."),
+            free(oldComputeNodeInfoPtr);
+            return ACLNN_ERR_INNER);
+    }
+
+    // Free old memory
+    free(oldComputeNodeInfoPtr);
+
+    // Update capacity
+    attrCapacity_ = newCapacity;
+
+    OP_LOGI("Successfully expanded attr capacity to %zu", attrCapacity_);
+    return ACLNN_SUCCESS;
 }
 
 } // namespace op::internal
