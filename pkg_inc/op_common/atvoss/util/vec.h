@@ -221,6 +221,33 @@ struct Abs : public ElemwiseUnaryOP<T, T> {
     }
 };
 
+template <class T, class U>
+struct Abscustom : public ElemwiseUnaryOP<T, U> {
+    __aicore__ inline Abscustom(LocalTensor<T>& dst, LocalTensor<U>& src, int count)
+    {
+#ifdef __CCE_AICORE__
+        AscendC::Abs(dst, src, count);
+#endif
+    }
+};
+
+template <>
+struct Abscustom<float, std::complex<float>> : public ElemwiseUnaryOP<float, std::complex<float>> {
+    __aicore__ inline Abscustom(LocalTensor<float>& dst, LocalTensor<std::complex<float>>& src, int count)
+    {
+#ifdef __CCE_AICORE__
+        // 遍历每个复数元素，计算模长（绝对值）
+        for (int i = 0; i < count; ++i) {
+            // 获取复数的实部和虚部
+            float real = src[i].real();
+            float imag = src[i].imag();
+            // 计算模长：√(real² + imag²)
+            dst[i] = AscendC::Sqrt(AscendC::Mul(real, real) + AscendC::Mul(imag, imag));
+        }
+#endif
+    }
+};
+
 template <class R, class T, int roundMode>
 struct Cast : public ElemwiseUnaryOP<R, T> {
     __aicore__ inline Cast(LocalTensor<R>& dst, LocalTensor<T>& src, const uint32_t& count)
