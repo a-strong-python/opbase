@@ -184,9 +184,13 @@ constexpr size_t LAUNCH_ARG_SIZE = 128 * 1024;      // kernel launch arg size be
 constexpr size_t MAX_TILING_DATA_SIZE = 800 * 1024; // max raw tiling data size
 
 constexpr size_t MAX_ATTR_STRING_SIZE = 1024; // max op attr string length
-constexpr size_t ATTR_CAPACITY = 32 * 1024;   // max total op attr data size in Bytes
-constexpr size_t MAX_OP_ARG_NUM = 1024;       // max op input/output arg count
+constexpr size_t INITIAL_ATTR_CAPACITY = 32 * 1024;   // initial total op attr data size in Bytes
+constexpr size_t INITIAL_OP_ARG_NUM = 1024;       // initial op input/output arg count
 constexpr size_t MAX_OP_TYPE_COUNT = 512;     // max registed op type
+
+// Backward compatibility aliases
+constexpr size_t ATTR_CAPACITY = INITIAL_ATTR_CAPACITY;
+constexpr size_t MAX_OP_ARG_NUM = INITIAL_OP_ARG_NUM;
 } // namespace op::internal
 
 #endif

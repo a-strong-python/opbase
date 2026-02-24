@@ -42,7 +42,14 @@ private:
     KernelRunContext *inferShapeCtx_{nullptr};
     AsyncAnyValue *inferShapeValues_{nullptr};
 
+    // Dynamic capacity tracking
+    size_t ctxOpArgCapacity_{INITIAL_OP_ARG_NUM};
+    size_t inferShapeCtxSize_{0};
+
     constexpr static size_t inferShapeValueNum_ = 2;
+
+    // Dynamic expansion method (禁用realloc,使用malloc+memcpy)
+    aclnnStatus ExpandInferShapeCtxCapacity(size_t requiredCapacity);
 };
 
 }

@@ -195,6 +195,13 @@ private:
 
     void BuildTilingCtx();
 
+    // Dynamic capacity tracking
+    size_t ctxOpArgCapacity_{INITIAL_OP_ARG_NUM};
+    size_t tilingCtxSize_{0};
+
+    // Dynamic expansion method (禁用realloc,使用malloc+memcpy)
+    aclnnStatus ExpandTilingCtxCapacity(size_t requiredCapacity);
+
 private:
     constexpr static size_t tilingOutputNum_ = kOutputNum;
     KernelRunContext *tilingCtx_{nullptr};
