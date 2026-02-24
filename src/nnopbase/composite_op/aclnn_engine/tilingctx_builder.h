@@ -195,12 +195,18 @@ private:
 
     void BuildTilingCtx();
 
+    aclnnStatus EnsureTilingCtxCapacity(size_t requiredCapacity);
+
 private:
     constexpr static size_t tilingOutputNum_ = kOutputNum;
     KernelRunContext *tilingCtx_{nullptr};
     AsyncAnyValue *tilingCtxValue_{nullptr};
     AsyncAnyValue platformInfoValue_;
     std::unique_ptr<uint8_t[]> workspaceSizeVec_;
+
+    // Dynamic capacity management
+    static constexpr size_t INITIAL_ARG_CAPACITY = 64;  // Initial capacity for dynamic expansion
+    size_t tilingCtxCapacity_{INITIAL_ARG_CAPACITY};
 };
 
 } //namespace internal

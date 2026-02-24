@@ -43,6 +43,10 @@ private:
     AsyncAnyValue *inferShapeValues_{nullptr};
 
     constexpr static size_t inferShapeValueNum_ = 2;
+    static constexpr size_t INITIAL_ARG_CAPACITY = 64;  // Initial capacity for dynamic expansion
+    size_t inferShapeCtxCapacity_{INITIAL_ARG_CAPACITY};
+
+    aclnnStatus EnsureContextCapacity(size_t requiredCapacity);
 };
 
 }

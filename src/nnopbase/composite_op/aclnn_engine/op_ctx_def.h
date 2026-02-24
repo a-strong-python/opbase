@@ -183,9 +183,16 @@ constexpr size_t MAX_WORKSPACE_NUM = 64;            // max number of op workspac
 constexpr size_t LAUNCH_ARG_SIZE = 128 * 1024;      // kernel launch arg size before tiling data
 constexpr size_t MAX_TILING_DATA_SIZE = 800 * 1024; // max raw tiling data size
 
-constexpr size_t MAX_ATTR_STRING_SIZE = 1024; // max op attr string length
-constexpr size_t ATTR_CAPACITY = 32 * 1024;   // max total op attr data size in Bytes
-constexpr size_t MAX_OP_ARG_NUM = 1024;       // max op input/output arg count
+// DEPRECATED: MAX_ATTR_STRING_SIZE is no longer used as a hard limit.
+// String attr capacity is now dynamically managed through ATTR_CAPACITY expansion.
+// The value is kept for backward compatibility but should not be used in new code.
+constexpr size_t MAX_ATTR_STRING_SIZE = 1024; // Deprecated: max op attr string length
+// DEPRECATED: ATTR_CAPACITY is no longer used. Attr capacity is now dynamically managed.
+// The value is kept for backward compatibility but should not be used in new code.
+constexpr size_t ATTR_CAPACITY = 32 * 1024;   // Deprecated: max total op attr data size in Bytes
+// DEPRECATED: MAX_OP_ARG_NUM is no longer used. Arg capacity is now dynamically managed.
+// The value is kept for backward compatibility but should not be used in new code.
+constexpr size_t MAX_OP_ARG_NUM = 1024;       // Deprecated: max op input/output arg count
 constexpr size_t MAX_OP_TYPE_COUNT = 512;     // max registed op type
 } // namespace op::internal
 
