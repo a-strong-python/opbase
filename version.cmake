@@ -10,7 +10,7 @@
 
 set_package(opbase VERSION "9.0.0")
 # 编译依赖
-set_build_dependencies(runtime ">=8.5")
+set_build_dependencies(runtime ">=9.0")
 set_build_dependencies(metadef ">=8.5")
 set_build_dependencies(bisheng-compiler ">=8.5")
 set_build_dependencies(asc-devkit ">=8.5")
