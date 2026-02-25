@@ -663,7 +663,7 @@ uint64_t OpKernelBin::GetAttrId(OpArgContext *args)
         aclGraphAttrId = MsprofGetHashId(attrStrId.c_str(), attrStrId.size());
         std::cout << "[yyf] aclgraph attrid: " << aclGraphAttrId << std::endl;
         std::cout << "[yyf] aclgraph attrStr: " << attrStrId << std::endl;
-        std::cout << "[yyf] aclgraph attrStrSize: " << attrStrId << std::endl;
+        std::cout << "[yyf] aclgraph attrStrSize: " << attrStrId.size() << std::endl;
     } 
     return aclGraphAttrId;
 }
