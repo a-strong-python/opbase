@@ -131,7 +131,11 @@ void NnopbaseReportCacheOpInfo(const NnopbaseExecutor *const executor, uint32_t 
     const std::string attrStr = NnopbaseGetAttrVal(executor->attrs);
     if (!attrStr.empty()) {
         OP_LOGI("Report op [%s] attr info cache: %s.", executor->opType, attrStr.c_str());
+        
         opInfo->attrId = MsprofGetHashId(attrStr.c_str(), attrStr.size());
+        std::cout << "[ly] aclgraph attrid: " << opInfo->attrId << std::endl;
+        std::cout << "[ly] aclgraph attrStr: " << attrStr << std::endl;
+        std::cout << "[ly] aclgraph attrStrSize: " << attrStr.size() << std::endl;
     }
 
     ret = aclrtCacheLastTaskOpInfo(buffer, totalSize);
@@ -442,6 +446,9 @@ static void NnopbaseReportInfo(const std::string &valStr, const uint64_t itemId,
     NnopbaseBuildAttrInfo(compactInfo, itemId, id, timeStamp);
     auto res = MsprofReportCompactInfo(true, &compactInfo, sizeof(compactInfo));
     OP_LOGI("NnopbaseReportInfo, res = %d, compactInfo.timeStamp = %lu", res, compactInfo.timeStamp);
+    std::cout << "[ly] indv attrid: " << id << std::endl;
+    std::cout << "[ly] indv attrStr: " << valStr << std::endl;
+    std::cout << "[ly] indv attrStr: " << valStr.size() << std::endl;
 }
 
 static void NnopbasePreportAttrInfo(const NnopbaseExecutor *const executor, const uint64_t timeStamp)
