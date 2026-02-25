@@ -100,6 +100,8 @@ public:
             iterAddr_[i].stride = tiling_->shape[i];
         }
         eleNum_ = tiling_->basicBlock / sizeof(InDType);
+        ubFactorA_ = tiling_->ubFactorA;
+        ubFactorR_ = tiling_->ubFactorR;
     }
 
     __aicore__ inline void SetLoopRange()
@@ -143,8 +145,6 @@ public:
                 loopAAxisStep_ = Ops::Base::CeilDiv(tiling_->shape[aAxis], tiling_->ubFactorA);
             }
         }
-        ubFactorA_ = tiling_->ubFactorA;
-        ubFactorR_ = tiling_->ubFactorR;
         RUN_LOG(
             "loopAStartIndex:%ld, loopAEndIndex:%ld, loopAAxisStep:%ld, ubFactorA:%ld, loopRStartIndex:%ld, "
             "loopREndIndex:%ld, loopRAxisStep:%ld, ubFactorR:%ld\n",
