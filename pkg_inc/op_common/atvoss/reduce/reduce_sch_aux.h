@@ -22,7 +22,7 @@ namespace Ops {
 namespace Base {
 namespace ReduceOpTmpl
 {
-template <auto LoopInfo, class ReduceSch, bool IsStageOne, class OpDag = void>
+template <auto LoopInfo, class ReduceSch, bool IsStageOne, bool isContiguous, class OpDag = void>
 struct ReduceSchAux {
     using ReduceOpBind = typename OpDag::FunList::template At<OpDag::ReduceOpPos>;
     using ReduceOp = typename ReduceOpBind::Fun;
