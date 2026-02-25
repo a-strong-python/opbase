@@ -100,6 +100,8 @@ public:
             iterAddr_[i].stride = tiling_->shape[i];
         }
         eleNum_ = tiling_->basicBlock / sizeof(InDType);
+        ubFactorA_ = tiling_->ubFactorA;
+        ubFactorR_ = tiling_->ubFactorR;
     }
 
     __aicore__ inline void SetLoopRange()
@@ -143,8 +145,6 @@ public:
                 loopAAxisStep_ = Ops::Base::CeilDiv(tiling_->shape[aAxis], tiling_->ubFactorA);
             }
         }
-        ubFactorA_ = tiling_->ubFactorA;
-        ubFactorR_ = tiling_->ubFactorR;
         RUN_LOG(
             "loopAStartIndex:%ld, loopAEndIndex:%ld, loopAAxisStep:%ld, ubFactorA:%ld, loopRStartIndex:%ld, "
             "loopREndIndex:%ld, loopRAxisStep:%ld, ubFactorR:%ld\n",
@@ -228,7 +228,7 @@ public:
             }
         } else {
             constexpr int32_t axis = LoopInfo->loopInnerAAxis[start];
-            uint64_t shape = tiling_->shape[axis];
+            uint64_t shape = tiling_->sliceShape[axis];
             if constexpr (start + 1 == end) {  // 为最内轴
                 uint64_t loopSize = shape / this->ubFactorA_;
                 uint64_t tail = shape - loopSize * this->ubFactorA_;
@@ -1055,7 +1055,7 @@ public:
         uint64_t axisStep = LoopInfo->loopACount > 0 ? this->loopAAxisStep_ : 1;
         newView.addr = (blockId % tiling_->groupR) *
                            Ops::Base::CeilAlign(tiling_->outSize, static_cast<uint64_t>(VL_ELEMS)) +     // group offset
-                       (blockId / (tiling_->groupR * axisStep)) * tiling_->shape[axis] * innerA +  // AAxis offset
+                       (blockId / (tiling_->groupR * axisStep)) * tiling_->sliceShape[axis] * innerA +  // AAxis offset
                        (blockId / tiling_->groupR % axisStep) * this->ubFactorA_ * innerA +        // main offset
                        addrOffset;                                                                 // innerA offset
 
