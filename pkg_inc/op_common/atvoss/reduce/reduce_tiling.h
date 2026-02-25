@@ -87,6 +87,7 @@ struct ReduceTilingKey {
     uint32_t patternID = 0;
     uint32_t loopARCount = 0;
     uint32_t loopInnerARCount = 0;
+    bool isContiguous = false;
 };
 
 namespace ReduceOpTmpl {
