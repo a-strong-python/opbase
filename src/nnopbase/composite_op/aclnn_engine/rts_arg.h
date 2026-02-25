@@ -359,6 +359,9 @@ private:
         return buffer_;
     }
 
+    // 扩展 launch args 空间，返回扩展后 tiling data 的新地址
+    void *ExtendLaunchArgsIfNeeded(size_t requiredLaunchArgSize, size_t tilingDataLen);
+
     void AddExceptionDumpDataToCache(
         const LaunchArgInfo &argInfo, OpExecCache *cache, LaunchArgCache *launchCache) const;
     void AddDFXInfoDumpDataToCache(const LaunchArgInfo &argInfo, OpExecCache *cache, LaunchArgCache *launchCache) const;
