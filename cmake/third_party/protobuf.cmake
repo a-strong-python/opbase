@@ -38,11 +38,11 @@ endif ()
 
 if (EXISTS ${CANN_3RD_LIB_PATH}/abseil-cpp/abseil-cpp-20230802.1.tar.gz)
   set(ABSEIL_PATH ${CANN_3RD_LIB_PATH}/abseil-cpp/abseil-cpp-20230802.1.tar.gz)
-elseif ()
+else ()
   set(ABSEIL_PATH ${CANN_3RD_LIB_PATH}/abseil-cpp-20230802.1.tar.gz)
 endif ()
 
-if (NOT EXISTS "${ABSEIL_PATH}")
+if (NOT EXISTS "${PROTOBUF_PATH}" OR NOT EXISTS "${ABSEIL_PATH}")
   set(REQ_URL "https://gitcode.com/cann-src-third-party/protobuf/releases/download/v25.1/protobuf-25.1.tar.gz")
   message(STATUS "Downloading protobuf from ${REQ_URL}")
   set(ABS_REQ_URL "https://gitcode.com/cann-src-third-party/abseil-cpp/releases/download/20230802.1/abseil-cpp-20230802.1.tar.gz")
