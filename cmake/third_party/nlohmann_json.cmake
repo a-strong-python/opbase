@@ -20,7 +20,7 @@ if (NOT CANN_3RD_PKG_PATH)
     set(CANN_3RD_PKG_PATH ${PROJECT_SOURCE_DIR}/third_party/pkg)
 endif ()
 
-set(JSON_DOWNLOAD_PATH ${CANN_3RD_PKG_PATH}/json)
+set(JSON_DOWNLOAD_PATH ${CANN_3RD_PKG_PATH})
 set(JSON_INSTALL_PATH ${CANN_3RD_LIB_PATH}/json)
 
 find_path(JSON_FOUND
@@ -42,9 +42,17 @@ if(json_FOUND AND NOT FORCE_REBUILD_CANN_3RD)
     set(JSON_INCLUDE ${JSON_INSTALL_PATH}/include)
     add_library(json INTERFACE IMPORTED)
 else()
+    if(EXISTS "${CANN_3RD_LIB_PATH}/include.zip")
+        set(REQ_URL "file://${CANN_3RD_LIB_PATH}/include.zip")
+        message(STATUS "[ThirdPartyLib][json] found in ${REQ_URL}.")
+    else()
+        set(REQ_URL "https://gitcode.com/cann-src-third-party/json/releases/download/v3.11.3/include.zip")
+        message(STATUS "Downloading json from ${REQ_URL}")
+    endif()
+
     include(ExternalProject)
     ExternalProject_Add(nlohmann_json
-      URL                         https://gitcode.com/cann-src-third-party/json/releases/download/v3.11.3/include.zip
+      URL                         ${REQ_URL}
       URL_MD5                     e2f46211f4cf5285412a63e8164d4ba6
       DOWNLOAD_DIR                ${JSON_DOWNLOAD_PATH}
       SOURCE_DIR                  ${JSON_INSTALL_PATH}
