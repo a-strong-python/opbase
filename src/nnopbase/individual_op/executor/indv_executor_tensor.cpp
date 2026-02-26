@@ -528,6 +528,10 @@ aclnnStatus NnopbaseExecutorAddAttr(NnopbaseExecutor *executor, const void *cons
     opAttrs.attrs[index].addr.elementSize = elementSize;
     opAttrs.attrs[index].addr.isVector = elementSize == 0U ? false : true;
     opAttrs.attrs[index].dtype = dtype;
+    
+    std::string str = nnopbase::ToStr(opAttrs.attrs[index]);
+    std::cout << "[ly] " << executor->opType << " Add Attr " << index << ": " << str << std::endl;
+
     opAttrs.totalSize += attrLen;
     opAttrs.totalDataLen += attrLen;
     if (opAttrs.attrs[index].addr.isVector) {

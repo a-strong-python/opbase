@@ -133,6 +133,7 @@ void NnopbaseReportCacheOpInfo(const NnopbaseExecutor *const executor, uint32_t 
         OP_LOGI("Report op [%s] attr info cache: %s.", executor->opType, attrStr.c_str());
         
         opInfo->attrId = MsprofGetHashId(attrStr.c_str(), attrStr.size());
+        std::cout << "[ly] aclgraph opType: " << executor->opType << std::endl;
         std::cout << "[ly] aclgraph attrid: " << opInfo->attrId << std::endl;
         std::cout << "[ly] aclgraph attrStr: " << attrStr << std::endl;
         std::cout << "[ly] aclgraph attrStrSize: " << attrStr.size() << std::endl;
