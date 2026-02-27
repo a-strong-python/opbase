@@ -117,6 +117,7 @@ void NnopbaseReportCacheOpInfo(const NnopbaseExecutor *const executor, uint32_t 
     opInfo->numBlocks = numBlocks;
     opInfo->nodeId = executor->itemId;
     opInfo->opType = executor->itemId;
+    opInfo->attrId = 0;
     opInfo->opFlag = 0;
     opInfo->tensorNum = totalNum;
 
@@ -126,12 +127,6 @@ void NnopbaseReportCacheOpInfo(const NnopbaseExecutor *const executor, uint32_t 
     for (int32_t i = 0; i < executor->args->outputs.num; ++i) {
         NnopbaseBuildTensor(MSPROF_GE_TENSOR_TYPE_OUTPUT, executor->args->outputs, i,
             opInfo->tensorData[i + executor->args->inputs.num]);
-    }
-
-    const std::string attrStr = NnopbaseGetAttrVal(executor->attrs);
-    if (!attrStr.empty()) {
-        OP_LOGI("Report op [%s] attr info cache: %s.", executor->opType, attrStr.c_str());
-        opInfo->attrId = MsprofGetHashId(attrStr.c_str(), attrStr.size());
     }
 
     ret = aclrtCacheLastTaskOpInfo(buffer, totalSize);
