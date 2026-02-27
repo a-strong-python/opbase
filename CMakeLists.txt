@@ -68,6 +68,7 @@ if(BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG)
         ${ASCEND_HOME_PATH}/pkg_inc
         ${ASCEND_HOME_PATH}/pkg_inc/aicpu
         ${ASCEND_HOME_PATH}/pkg_inc/base
+        ${ASCEND_HOME_PATH}/pkg_inc/op_common/ascendc_apt
         ${ASCEND_HOME_PATH}/pkg_inc/aicpu/aicpu_schedule
         ${TOP_DIR}/runtime/pkg_inc/aicpu_sched/common
     )
