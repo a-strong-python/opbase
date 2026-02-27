@@ -631,6 +631,8 @@ void NnopbaseExecutorReportProfiling(NnopbaseExecutor *const executor, uint32_t 
     NnopbaseInnerReportLaunchInfo(launchBeginTime, executor->itemId);
     NnopbaseReportAdditionInfo(executor, blockDim, taskType, launchBeginTime + 1U);
     NnopbasePreportAttrAndHostInfo(executor, launchBeginTime + 1U);
+    const std::string attrStr = NnopbaseGetAttrVal(executor->attrs);
+    OP_LOGI("[ly aclgraph]: %s", attrStr.c_str());
     NnopbaseReportCacheOpInfo(executor, blockDim, taskType, stream);
     return;
 }
