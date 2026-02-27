@@ -25,6 +25,8 @@ constexpr const char* OPS_SUBPATH_ASCEND310P = "ascend310p";
 constexpr const char* OPS_SUBPATH_ASCEND310B = "ascend310b";
 constexpr const char* OPS_SUBPATH_ASCEND610LITE = "ascend610lite";
 constexpr const char* OPS_SUBPATH_ASCEND910_96 = "ascend910_96";
+constexpr const char* OPS_SUBPATH_KIRINX90 = "kirinx90";
+constexpr const char* OPS_SUBPATH_KIRIN9030 = "kirin9030";
 
 constexpr uint32_t SOC_VERSION_ASCEND910A = 1U;
 constexpr uint32_t SOC_VERSION_ASCEND910B = 2U;
@@ -34,6 +36,9 @@ constexpr uint32_t SOC_VERSION_ASCEND310P = 5U;
 constexpr uint32_t SOC_VERSION_ASCEND310B = 6U;
 constexpr uint32_t SOC_VERSION_ASCEND610Lite = 8U;
 constexpr uint32_t SOC_VERSION_ASCEND910_96 = 11U;
+constexpr uint32_t SOC_VERSION_KIRINX90 = 12U;
+constexpr uint32_t SOC_VERSION_KIRIN9030 = 13U;
+
 class IndvSoc {
 public:
     static IndvSoc& GetInstance(void);
@@ -67,7 +72,9 @@ private:
         {OPS_SUBPATH_ASCEND310B, SOC_VERSION_ASCEND310B},
         {OPS_SUBPATH_ASCEND950, SOC_VERSION_ASCEND950},
         {OPS_SUBPATH_ASCEND610LITE, SOC_VERSION_ASCEND610Lite},
-        {OPS_SUBPATH_ASCEND910_96, SOC_VERSION_ASCEND910_96}
+        {OPS_SUBPATH_ASCEND910_96, SOC_VERSION_ASCEND910_96},
+        {OPS_SUBPATH_KIRINX90, SOC_VERSION_KIRINX90},
+        {OPS_SUBPATH_KIRIN9030, SOC_VERSION_KIRIN9030}
     };
     const std::map<std::string, uint32_t> supportHcclSocMap = {
         {OPS_SUBPATH_ASCEND910, SOC_VERSION_ASCEND910A},
@@ -81,7 +88,7 @@ private:
     };
     const std::vector<std::string> socOpsSubpathList = {
         OPS_SUBPATH_ASCEND910, OPS_SUBPATH_ASCEND910B, OPS_SUBPATH_ASCEND910_93, OPS_SUBPATH_ASCEND950, OPS_SUBPATH_ASCEND310P,
-        OPS_SUBPATH_ASCEND310B, OPS_SUBPATH_ASCEND610LITE, OPS_SUBPATH_ASCEND910_96
+        OPS_SUBPATH_ASCEND310B, OPS_SUBPATH_ASCEND610LITE, OPS_SUBPATH_ASCEND910_96, SOC_VERSION_KIRINX90, SOC_VERSION_KIRIN9030
     };
     std::string GetCurrentSocVersionInternal(void) const;
 };
