@@ -91,6 +91,26 @@ public:
         return static_cast<uint8_t *>(addr_) + offset_;
     }
 
+    void *GetAddr() const
+    {
+        return addr_;
+    }
+
+    size_t GetOffset() const
+    {
+        return static_cast<size_t>(offset_);
+    }
+
+    size_t GetLaunchArgSize() const
+    {
+        return launchArgSize_;
+    }
+
+    void SetLaunchArgSize(size_t size)
+    {
+        launchArgSize_ = size;
+    }
+
     aclnnStatus Append(const void *data, size_t len)
     {
         if (offset_ + len > size_) {
@@ -154,6 +174,7 @@ private:
     void *addr_{ nullptr };
     off_t offset_{ 0 };
     size_t size_{ 0 };
+    size_t launchArgSize_{ 0 };  // 当前 launch args 内存大小，可扩展，初始为 LAUNCH_ARG_SIZE
 };
 
 struct TilingData {
