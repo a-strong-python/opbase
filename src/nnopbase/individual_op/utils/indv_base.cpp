@@ -32,11 +32,11 @@ std::string DataToStr(const void *data)
     const T *p = op::internal::PtrCastTo<const T>(data);
     if constexpr (std::is_same<char, T>::value) {
         std::cout << "[ly] T is char" << std::endl;
-        std::cout << std::string(p) << std::endl;
+        std::cout << "[xxx]: " << std::string(p) << std::endl;
         return std::string(p);
     } else {
         std::cout << "[ly] T is not char" << std::endl;
-        std::cout << std::to_string(*p) << std::endl;
+        std::cout << "[xxx]: " << std::to_string(*p) << std::endl;
         return std::to_string(*p);
     }
 }
