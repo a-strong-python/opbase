@@ -632,7 +632,7 @@ void NnopbaseExecutorReportProfiling(NnopbaseExecutor *const executor, uint32_t 
     NnopbaseReportAdditionInfo(executor, blockDim, taskType, launchBeginTime + 1U);
     NnopbasePreportAttrAndHostInfo(executor, launchBeginTime + 1U);
     const std::string attrStr = NnopbaseGetAttrVal(executor->attrs);
-    std::cout << "[ly] before report cache: " << attrStr << std::endl;
+    std::cout << "[ly] " << executor->opType << " before report cache: " << attrStr << std::endl;
     NnopbaseReportCacheOpInfo(executor, blockDim, taskType, stream);
     return;
 }
