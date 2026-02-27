@@ -980,12 +980,12 @@ aclnnStatus NnopbaseExecutorRunForWorkspace(NnopbaseExecutor *executor, uint64_t
     OP_LOGI("Run op %s for workspace, executor addr %p.", executor->opType, executor);
     executor->poolIndex = op::internal::GetThreadLocalContext().poolIndex_;
     PrintAttr(executor);
-    std::string attrStr = nnopbase::ToStr(executor->attrs);
-    std::cout << "[ly] phrase 1, " << executor->opType << " " << attrStr << std::endl;
     NNOPBASE_ASSERT_OK_RETVAL(NnopbaseExecutorMatchCache(executor));
     NnopbaseExecutorGetWorkspaceSizes(executor, workspaceLen);
     NnopbaseExecutorSaveArgs(executor);
     OP_LOGI("Finish RunForWorkspace for op %s, executor addr %p.", executor->opType, executor);
+    std::string attrStr = nnopbase::ToStr(executor->attrs);
+    std::cout << "[ly] phrase 1, " << executor->opType << " executot addr is " << executor << ", attr is: "<< attrStr << std::endl;
     return OK;
 }
 
@@ -1279,7 +1279,7 @@ aclnnStatus NnopbaseExecutorRunWithWorkspace(NnopbaseExecutor *executor, rtStrea
     NNOPBASE_ASSERT_NOTNULL_RETVAL(executor->args->binInfo);
     NnopbaseExecutorPrintIo(executor);
     std::string attrStr = nnopbase::ToStr(executor->attrs);
-    std::cout << "[ly] phrase 2, " << executor->opType << " " << attrStr << std::endl;
+    std::cout << "[ly] phrase 2, " << executor->opType << " executot addr is " << executor << ", attr is: "<< attrStr << std::endl;
     // set workspace & update args
     NnopbaseExecutorSetWorkspaces(executor, workspace);
     NNOPBASE_ASSERT_OK_RETVAL(NnopbaseExecutorUpdateAddr(executor, workspace, workspaceLen));
