@@ -200,6 +200,50 @@ constexpr size_t TILING_AND_OVERFLOW = 2;
 constexpr size_t ONLY_OVERFLOW = 1;
 thread_local std::vector<aclrtPlaceHolderInfo> RtsArg::placeHolderInfo_{ MAX_HOST_INFO_NUM };
 
+void *RtsArg::ExtendLaunchArgsIfNeeded(size_t requiredLaunchArgSize, size_t tilingDataLen)
+{
+    size_t currentLaunchArgSize = GetExtendedTilingBuffer()->GetLaunchArgSize();
+    currentLaunchArgSize = (currentLaunchArgSize == 0) ? LAUNCH_ARG_SIZE : currentLaunchArgSize;
+    if (requiredLaunchArgSize <= currentLaunchArgSize) {
+        return GetExtendedTilingBuffer()->Data();
+    }
+
+    OP_LOGI("Launch args size %zu exceeds current capacity %zu, extending buffer.",
+            requiredLaunchArgSize, currentLaunchArgSize);
+
+    // 类似 std::vector 扩容策略：2倍扩容
+    size_t newLaunchArgSize = currentLaunchArgSize;
+    while (newLaunchArgSize < requiredLaunchArgSize) {
+        newLaunchArgSize *= 2;
+    }
+    size_t extraSize = newLaunchArgSize - currentLaunchArgSize;
+
+    // 获取当前 tiling data 的地址
+    void *srcAddr = GetExtendedTilingBuffer()->Data();
+
+    // Seek 向后移动额外空间
+    OP_CHECK(GetExtendedTilingBuffer()->Seek(extraSize) == ACLNN_SUCCESS,
+        OP_LOGE(ACLNN_ERR_INNER, "failed to seek buffer for launch args extension, extraSize %zu.", extraSize),
+        return nullptr);
+
+    // 获取新的 tiling data 地址
+    void *dstAddr = GetExtendedTilingBuffer()->Data();
+
+    // 移动 tiling data 到新位置
+    if (tilingDataLen > 0) {
+        OP_CHECK(memmove_s(dstAddr, tilingDataLen, srcAddr, tilingDataLen) == EOK,
+            OP_LOGE(ACLNN_ERR_INNER, "failed to move tiling data."), return nullptr);
+    }
+
+    // 更新 TilingData 中的指针和 buffer 中的 launch args 大小
+    TilingData *tilingData = static_cast<TilingData *>(GetExtendedTilingBuffer()->GetAddr());
+    tilingData->data_ = dstAddr;
+    GetExtendedTilingBuffer()->SetLaunchArgSize(newLaunchArgSize);
+
+    OP_LOGI("Launch args extended to %zu bytes, tiling data moved from %p to %p.", newLaunchArgSize, srcAddr, dstAddr);
+    return dstAddr;
+}
+
 RtsArg::RtsArg(bool hasFftsAddr, const LaunchArgInfo &argInfo, size_t hostDataCap, ExtendedTilingBuffer *buffer)
     : hasFftsAddr_(hasFftsAddr), argInfo_(argInfo), rtArg_({}), buffer_(buffer)
 {
@@ -215,26 +259,34 @@ RtsArg::RtsArg(bool hasFftsAddr, const LaunchArgInfo &argInfo, size_t hostDataCa
         OP_LOGD("Kernel has tiling: hasFftsAddr %d, devArgNum %zu, hostArgNum %zu, argNum %zu", hasFftsAddr,
             argInfo.GetDevArgNum(), argInfo.GetHostArgNum(), argNum_);
     }
-    rtArg_.args = PtrShift(argInfo.GetTilingData(), -static_cast<int64_t>((argNum_) * sizeof(void *)));
+    // 计算当前需要的 launch args 大小，必要时扩展 buffer
+    size_t requiredLaunchArgSize = argNum_ * sizeof(void *);
+    void *tilingDataAddr = ExtendLaunchArgsIfNeeded(requiredLaunchArgSize, argInfo.GetTilingDataLen());
+    OP_CHECK(tilingDataAddr != nullptr, OP_LOGE(ACLNN_ERR_INNER, "failed to extend launch args."), return);
+
+    rtArg_.args = PtrShift(tilingDataAddr, -static_cast<int64_t>(requiredLaunchArgSize));
     hostAddr_ = static_cast<void **>(rtArg_.args);
     size_t alignLen = AlignSize(argInfo.GetTilingDataLen(), HOST_VALUE_ALIGNMENT);
     OP_CHECK(GetExtendedTilingBuffer()->Seek(alignLen) == ACLNN_SUCCESS,
-        OP_LOGE(ACLNN_ERR_INNER, "failed to seek buffer, len %zu.", alignLen),
-        ;);
+             OP_LOGE(ACLNN_ERR_INNER, "failed to seek buffer, len %zu.", alignLen), return);
     if (alignLen > argInfo.GetTilingDataLen()) {
-        OP_CHECK((memset_s(PtrShift(argInfo.GetTilingData(), argInfo.GetTilingDataLen()),
+        OP_CHECK((memset_s(PtrShift(tilingDataAddr, argInfo.GetTilingDataLen()),
             alignLen - argInfo.GetTilingDataLen(), 0, alignLen - argInfo.GetTilingDataLen()) == EOK),
-            OP_LOGW("Failed to memset."),
-            ;);
+            OP_LOGW("Failed to memset."), ;);
     }
     placeHolderInfo_.clear();
-    OP_LOGD("tilingData %p, size %zu, alignLen %zu, cap %zu, rtArg_.args %p, hostAddr_ %p", argInfo.GetTilingData(),
+    OP_LOGD("tilingData %p, size %zu, alignLen %zu, cap %zu, rtArg_.args %p, hostAddr_ %p", tilingDataAddr,
         argInfo.GetTilingDataLen(), alignLen, hostDataCap, rtArg_.args, hostAddr_);
 }
 
 RtsArg::~RtsArg()
 {
-    (void)GetExtendedTilingBuffer()->Seek(sizeof(TilingData) + LAUNCH_ARG_SIZE, std::ios_base::beg);
+    // 使用 buffer 中保存的动态 launch args 大小
+    size_t launchArgSize = GetExtendedTilingBuffer()->GetLaunchArgSize();
+    if (launchArgSize == 0) {
+        launchArgSize = LAUNCH_ARG_SIZE;
+    }
+    (void)GetExtendedTilingBuffer()->Seek(sizeof(TilingData) + launchArgSize, std::ios_base::beg);
 }
 
 void RtsArg::ReportExceptionDumpInfo() const

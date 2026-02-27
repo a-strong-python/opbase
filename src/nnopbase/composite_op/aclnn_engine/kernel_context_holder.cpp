@@ -141,16 +141,6 @@ aclnnStatus KernelContextHolder::EnsureAttrCapacity(size_t requiredSize)
         return ACLNN_SUCCESS;
     }
 
-    // If attrDef_ is not yet initialized, we need to expand the entire computeNodeInfo_
-    // Recalculate the structure layout to get proper offsets
-    size_t anchorInfoSize = sizeof(AnchorInstanceInfo) * computeNodeInfoCapacity_;
-    size_t compileDescSize = sizeof(CompileTimeTensorDesc) * computeNodeInfoCapacity_;
-    size_t baseSize = sizeof(ComputeNodeInfo) + anchorInfoSize + compileDescSize;
-
-    // Calculate current attrDef offset (same as in UpdateAttrDefOffset)
-    size_t attrDefOffset = sizeof(ComputeNodeInfo) + anchorInfoSize + compileDescSize;
-    size_t attrDataStartOffset = attrDefOffset + sizeof(RuntimeAttrsDef) + sizeof(size_t) * attrNum_;
-
     // Calculate new capacity using growth factor 2x
     size_t newCapacity = attrCapacity_;
     while (newCapacity < requiredSize) {
@@ -182,12 +172,7 @@ aclnnStatus KernelContextHolder::EnsureAttrCapacity(size_t requiredSize)
     computeNodeInfo_ = newInfo;
     anchorInfo_ = PtrCastTo<AnchorInstanceInfo>(&newInfo->place_holder);
     compileDesc_ = PtrCastTo<CompileTimeTensorDesc>(anchorInfo_ + irInputNum_);
-    if (attrNum_ > 0) {
-        UpdateAttrDefOffset(inputNum_ + outputNum_, attrNum_);
-    } else {
-        attrDef_ = PtrCastTo<RuntimeAttrsDef>(PtrShift(newInfo, attrDefOffset));
-        attrDataStart_ = PtrCastTo<uint8_t>(attrDef_ + 1) + sizeof(size_t) * attrNum_;
-    }
+    UpdateAttrDefOffset(inputNum_ + outputNum_, attrNum_);
     computeNodeInfoSize_ = newSize;
     attrCapacity_ = newCapacity;
 

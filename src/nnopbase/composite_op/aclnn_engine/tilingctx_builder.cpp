@@ -77,6 +77,7 @@ void TilingCtxHolder::BuildTilingCtx()
     extendedBuffer->Seek(sizeof(TilingData) + LAUNCH_ARG_SIZE);
     tilingData_->data_ = extendedBuffer->Data();
     tilingData_->buffer_ = extendedBuffer;
+    extendedBuffer->SetLaunchArgSize(LAUNCH_ARG_SIZE);
     OP_LOGI("TilingData: %p, cap: %zu", tilingData_, MAX_TILING_DATA_SIZE);
 
     workspaceSizeVec_ = gert::ContinuousVector::Create<size_t>(MAX_WORKSPACE_NUM);
