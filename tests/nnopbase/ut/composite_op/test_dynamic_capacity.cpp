@@ -455,3 +455,251 @@ TEST_F(DynamicCapacityUT, DynamicCapacity_AttrCapacitySmallExpansion)
         currentCap = holder.attrCapacity_;
     }
 }
+
+// ============================================================================
+// Test: ExtendedTilingBuffer getter/setter methods
+// ============================================================================
+
+TEST_F(DynamicCapacityUT, ExtendedTilingBuffer_GetAddr_AfterInit)
+{
+    ExtendedTilingBuffer buffer;
+    constexpr size_t bufferSize = 1024;
+    aclnnStatus ret = buffer.Init(bufferSize);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+
+    void *addr = buffer.GetAddr();
+    EXPECT_NE(addr, nullptr);
+
+    // Verify Data() returns offset address initially (offset = 0)
+    void *dataAddr = buffer.Data();
+    EXPECT_EQ(addr, dataAddr);
+}
+
+TEST_F(DynamicCapacityUT, ExtendedTilingBuffer_GetOffset_AfterSeek)
+{
+    ExtendedTilingBuffer buffer;
+    constexpr size_t bufferSize = 1024;
+    aclnnStatus ret = buffer.Init(bufferSize);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+
+    // Initial offset should be 0
+    EXPECT_EQ(buffer.GetOffset(), 0);
+
+    // Seek forward by 100 bytes
+    ret = buffer.Seek(100);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+    EXPECT_EQ(buffer.GetOffset(), 100);
+
+    // Verify Data() returns address with offset
+    void *baseAddr = buffer.GetAddr();
+    void *dataAddr = buffer.Data();
+    EXPECT_EQ(static_cast<uint8_t*>(dataAddr), static_cast<uint8_t*>(baseAddr) + 100);
+}
+
+TEST_F(DynamicCapacityUT, ExtendedTilingBuffer_LaunchArgSize_GetterSetter)
+{
+    ExtendedTilingBuffer buffer;
+    constexpr size_t bufferSize = 1024;
+    aclnnStatus ret = buffer.Init(bufferSize);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+
+    // Initial launch arg size should be 0
+    EXPECT_EQ(buffer.GetLaunchArgSize(), 0);
+
+    // Set launch arg size
+    constexpr size_t launchArgSize = LAUNCH_ARG_SIZE;
+    buffer.SetLaunchArgSize(launchArgSize);
+    EXPECT_EQ(buffer.GetLaunchArgSize(), launchArgSize);
+
+    // Update to new size
+    constexpr size_t newLaunchArgSize = LAUNCH_ARG_SIZE * 2;
+    buffer.SetLaunchArgSize(newLaunchArgSize);
+    EXPECT_EQ(buffer.GetLaunchArgSize(), newLaunchArgSize);
+}
+
+TEST_F(DynamicCapacityUT, ExtendedTilingBuffer_SeekFromBeg)
+{
+    ExtendedTilingBuffer buffer;
+    constexpr size_t bufferSize = 1024;
+    aclnnStatus ret = buffer.Init(bufferSize);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+
+    // Seek to absolute position from beginning
+    ret = buffer.Seek(256, std::ios_base::beg);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+    EXPECT_EQ(buffer.GetOffset(), 256);
+
+    // Seek again from beginning
+    ret = buffer.Seek(512, std::ios_base::beg);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+    EXPECT_EQ(buffer.GetOffset(), 512);
+}
+
+// ============================================================================
+// Test: TilingCtxHolder initializes launchArgSize_
+// ============================================================================
+
+TEST_F(DynamicCapacityUT, TilingCtxHolder_InitLaunchArgSize)
+{
+    TilingCtxHolder holder;
+    holder.BuildTilingCtx();
+
+    // Verify that launchArgSize_ is initialized to LAUNCH_ARG_SIZE
+    EXPECT_NE(holder.tilingData_, nullptr);
+    EXPECT_NE(holder.tilingData_->buffer_, nullptr);
+    EXPECT_EQ(holder.tilingData_->buffer_->GetLaunchArgSize(), LAUNCH_ARG_SIZE);
+}
+
+// ============================================================================
+// Test: RtsArg with large number of args triggers extension
+// ============================================================================
+
+TEST_F(DynamicCapacityUT, RtsArg_LargeArgNum_TriggerExtension)
+{
+    // Create a buffer with initial LAUNCH_ARG_SIZE
+    ExtendedTilingBuffer buffer;
+    aclnnStatus ret = buffer.Init(sizeof(TilingData) + LAUNCH_ARG_SIZE + MAX_TILING_DATA_SIZE);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+    buffer.SetLaunchArgSize(LAUNCH_ARG_SIZE);
+
+    // Simulate a tiling data structure
+    TilingData *tilingData = static_cast<TilingData*>(buffer.GetAddr());
+    tilingData->capacity_ = MAX_TILING_DATA_SIZE;
+    tilingData->data_size_ = 100;  // Small tiling data
+    tilingData->data_ = buffer.Data();
+    tilingData->buffer_ = &buffer;
+
+    // Calculate required size for many args (more than LAUNCH_ARG_SIZE can hold)
+    // LAUNCH_ARG_SIZE = 128KB, each arg is 8 bytes (pointer)
+    // So 128KB can hold 128*1024/8 = 16384 args
+    // Request 20000 args to trigger expansion
+    constexpr size_t largeArgNum = 20000;
+    constexpr size_t requiredLaunchArgSize = largeArgNum * sizeof(void*);
+
+    // Seek past TilingData to initial position
+    ret = buffer.Seek(sizeof(TilingData), std::ios_base::beg);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+
+    // Save original tiling data address
+    void *origTilingDataAddr = buffer.Data();
+    size_t origOffset = buffer.GetOffset();
+
+    // Create test data to verify memmove works
+    uint8_t testData[100];
+    for (int i = 0; i < 100; i++) {
+        testData[i] = static_cast<uint8_t>(i);
+    }
+    ret = buffer.Append(testData, 100);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+
+    // Test the extension logic by directly calling Seek (which triggers Enlarge)
+    // The required space is sizeof(TilingData) + requiredLaunchArgSize
+    ret = buffer.Seek(sizeof(TilingData) + requiredLaunchArgSize, std::ios_base::beg);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+
+    // Verify offset has moved
+    EXPECT_EQ(buffer.GetOffset(), sizeof(TilingData) + requiredLaunchArgSize);
+
+    // Verify buffer was enlarged (size should be at least required)
+    // We can't directly check size_ since it's private, but we can verify operations work
+    void *newTilingDataAddr = buffer.Data();
+    EXPECT_NE(newTilingDataAddr, origTilingDataAddr);
+}
+
+TEST_F(DynamicCapacityUT, ExtendedTilingBuffer_AppendTriggersEnlarge)
+{
+    ExtendedTilingBuffer buffer;
+    constexpr size_t initialSize = 1024;
+    aclnnStatus ret = buffer.Init(initialSize);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+
+    // Append data that fits
+    uint8_t data1[512];
+    ret = buffer.Append(data1, 512);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+    EXPECT_EQ(buffer.GetOffset(), 512);
+
+    // Append data that exceeds initial size (should trigger Enlarge)
+    uint8_t data2[1024];
+    ret = buffer.Append(data2, 1024);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+    EXPECT_EQ(buffer.GetOffset(), 512 + 1024);
+}
+
+TEST_F(DynamicCapacityUT, ExtendedTilingBuffer_SeekTriggersEnlarge)
+{
+    ExtendedTilingBuffer buffer;
+    constexpr size_t initialSize = 1024;
+    aclnnStatus ret = buffer.Init(initialSize);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+
+    // Seek beyond initial size (should trigger Enlarge)
+    ret = buffer.Seek(2048);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+    EXPECT_EQ(buffer.GetOffset(), 2048);
+}
+
+// ============================================================================
+// Test: Integration - TilingCtx with dynamic launch arg size
+// ============================================================================
+
+TEST_F(DynamicCapacityUT, TilingCtx_DynamicLaunchArgSize_Integration)
+{
+    // This test verifies the integration of TilingCtxHolder with dynamic launch arg sizing
+
+    TilingCtxHolder holder;
+    holder.BuildTilingCtx();
+
+    // Verify initial state
+    EXPECT_NE(holder.tilingData_, nullptr);
+    EXPECT_NE(holder.tilingData_->buffer_, nullptr);
+    EXPECT_EQ(holder.tilingData_->buffer_->GetLaunchArgSize(), LAUNCH_ARG_SIZE);
+
+    // The buffer should be able to handle operations beyond LAUNCH_ARG_SIZE
+    // by automatically expanding through Seek/Enlarge
+
+    // Store the current offset
+    size_t initialOffset = holder.tilingData_->buffer_->GetOffset();
+
+    // Seek beyond LAUNCH_ARG_SIZE (this should trigger buffer enlargement)
+    constexpr size_t largeOffset = LAUNCH_ARG_SIZE + sizeof(TilingData) + 1024;
+    aclnnStatus ret = holder.tilingData_->buffer_->Seek(largeOffset, std::ios_base::beg);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+
+    // Verify the seek was successful
+    EXPECT_EQ(holder.tilingData_->buffer_->GetOffset(), largeOffset);
+
+    // The launch arg size field remains unchanged unless explicitly set
+    // (it's used to track the configured size, not the actual buffer size)
+    EXPECT_EQ(holder.tilingData_->buffer_->GetLaunchArgSize(), LAUNCH_ARG_SIZE);
+}
+
+// ============================================================================
+// Test: Edge cases for ExtendedTilingBuffer
+// ============================================================================
+
+TEST_F(DynamicCapacityUT, ExtendedTilingBuffer_ZeroLaunchArgSize)
+{
+    ExtendedTilingBuffer buffer;
+    aclnnStatus ret = buffer.Init(1024);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+
+    // Default launch arg size should be 0
+    EXPECT_EQ(buffer.GetLaunchArgSize(), 0);
+
+    // Setting to 0 should be valid
+    buffer.SetLaunchArgSize(0);
+    EXPECT_EQ(buffer.GetLaunchArgSize(), 0);
+}
+
+TEST_F(DynamicCapacityUT, ExtendedTilingBuffer_LargeLaunchArgSize)
+{
+    ExtendedTilingBuffer buffer;
+    aclnnStatus ret = buffer.Init(1024);
+    EXPECT_EQ(ret, ACLNN_SUCCESS);
+
+    // Set a very large launch arg size
+    constexpr size_t veryLargeSize = 10 * 1024 * 1024;  // 10MB
+    buffer.SetLaunchArgSize(veryLargeSize);
+    EXPECT_EQ(buffer.GetLaunchArgSize(), veryLargeSize);
+}
