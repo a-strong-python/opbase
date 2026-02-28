@@ -901,6 +901,15 @@ void NnopbaseExecutorCopyCacheAttr(NnopbaseExecutor *executor)
     }
 }
 
+static void NnopbaseExecutorCopyCacheAttr2(NnopbaseExecutor *executor)
+{
+    size_t offset = 0;
+    for (size_t i = 0; i < executor->attrs.num; i++) {
+        executor->attrs.attrs[i].addr.addr = op::internal::PtrCastTo<void>(executor->args->attrsData.data() + offset);
+        offset += executor->attrs.attrs[i].addr.size;
+    }
+}
+
 static bool NnopbaseExecutorCachedArgs(NnopbaseExecutor *executor)
 {
     // 新流程有三种场景会走到这里：匹配到缓存但是非连续、args被占用导致没匹配到缓存和没匹配到缓存
@@ -1292,7 +1301,8 @@ aclnnStatus NnopbaseExecutorRunWithWorkspace(NnopbaseExecutor *executor, rtStrea
     NnopbaseDumpData(executor, Adx::TensorType::INPUT, stream, executor->opType);
 
     // launch & profiling
-    NnopbaseExecutorCopyAttr(executor);
+    NnopbaseExecutorCopyCacheAttr2(executor);
+    std::cout << "[ly] copy end" << std::endl;
     RecordNnopbaseTime(executor, NnopbaseTimeIdx::kBeforeLaunch);
     // sizeInfo绑定下一次launch，此处设置需要紧接着launch函数，dump data内部会调用cpu的launch
     NNOPBASE_ASSERT_OK_RETVAL(NnopbaseArgsExceptionDumpAddr(executor));
