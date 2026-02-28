@@ -127,8 +127,8 @@ void NnopbaseReportCacheOpInfo(const NnopbaseExecutor *const executor, uint32_t 
         NnopbaseBuildTensor(MSPROF_GE_TENSOR_TYPE_OUTPUT, executor->args->outputs, i, opInfo->tensorData[i + executor->args->inputs.num]);
     }
 
-    size_t offset = 0;
-    for (size_t i = 0; i < executor->attrs.num; i++) {
+    size_t offset = 0U;
+    for (size_t i = 0U; i < executor->attrs.num; i++) {
         executor->attrs.attrs[i].addr.addr = op::internal::PtrCastTo<void>(executor->args->attrsData.data() + offset);
         offset += executor->attrs.attrs[i].addr.size;
     }
