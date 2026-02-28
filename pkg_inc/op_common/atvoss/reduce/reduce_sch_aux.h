@@ -988,10 +988,14 @@ public:
         CalculateOutView(view, shape, outLen, outRepeat);
         newView.axis[0].repeat = outLen;
         newView.axis[1].repeat = outRepeat;
-
+        // 混合精度场景，MTE3搬出需要跳搬(lp_norm_v2存在此场景)
+        uint64_t inDtypeBlockAlign = Ops::Base::CeilAlign(outLen, UB_BLOCK / sizeof(InDType));
+        if (sizeof(InDType) != sizeof(OutDType)) {
+            newView.axis[1].srcStride = inDtypeBlockAlign;
+        }
         S newShape;
         newShape.value[0] = 1;
-        newShape.value[1] = outRepeat * Ops::Base::CeilAlign(outLen, UB_BLOCK / sizeof(InDType));
+        newShape.value[1] = outRepeat * inDtypeBlockAlign;
         RunPostOp<OpDag::ReduceOpPos>(aIndex, newView, newShape);
     }
 
@@ -1066,7 +1070,7 @@ public:
         sch_->ReduceSch::template GetCacheAux(outTensor, (cacheCount_ - 1) * dimAAlign);
         GlobalTensor<PromoteDType> globalTensor;
         globalTensor.SetGlobalBuffer(reinterpret_cast<__gm__ PromoteDType*>(workspace_[0].GetPhyAddr(0)));
-        sch_->ReduceSch::template CopyOutAuxGroup(globalTensor, outTensor, newView);
+        sch_->ReduceSch::template CopyOutAux(globalTensor, outTensor, newView);
     }
 
     template <typename T>
