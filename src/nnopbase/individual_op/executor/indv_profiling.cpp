@@ -128,7 +128,7 @@ void NnopbaseReportCacheOpInfo(const NnopbaseExecutor *const executor, uint32_t 
     }
 
     size_t offset = 0U;
-    for (size_t i = 0U; i < executor->attrs.num; i++) {
+    for (size_t i = 0U; i < executor->attrs.num; ++i) {
         executor->attrs.attrs[i].addr.addr = op::internal::PtrCastTo<void>(executor->args->attrsData.data() + offset);
         offset += executor->attrs.attrs[i].addr.size;
     }
