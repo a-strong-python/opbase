@@ -132,10 +132,10 @@ void NnopbaseReportCacheOpInfo(const NnopbaseExecutor *const executor, uint32_t 
         executor->attrs.attrs[i].addr.addr = op::internal::PtrCastTo<void>(executor->args->attrsData.data() + offset);
         offset += executor->attrs.attrs[i].addr.size;
     }
-    const std::string attrStr = NnopbaseGetAttrVal(executor->attrs); 
-    if (!attrStr.empty()) { 
+    const std::string attrStr = NnopbaseGetAttrVal(executor->attrs);
+    if (!attrStr.empty()) {
         OP_LOGI("Report op [%s] attr info cache: %s.", executor->opType, attrStr.c_str());
-        opInfo->attrId = MsprofGetHashId(attrStr.c_str(), attrStr.size()); 
+        opInfo->attrId = MsprofGetHashId(attrStr.c_str(), attrStr.size());
     }
 
     ret = aclrtCacheLastTaskOpInfo(buffer, totalSize);
