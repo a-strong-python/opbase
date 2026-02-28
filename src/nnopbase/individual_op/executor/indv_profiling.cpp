@@ -129,6 +129,18 @@ void NnopbaseReportCacheOpInfo(const NnopbaseExecutor *const executor, uint32_t 
             opInfo->tensorData[i + executor->args->inputs.num]);
     }
 
+    size_t offset = 0;
+    for (size_t i = 0; i < executor->attrs.num; i++) {
+        executor->attrs.attrs[i].addr.addr = op::internal::PtrCastTo<void>(executor->args->attrsData.data() + offset);
+        offset += executor->attrs.attrs[i].addr.size;
+    }
+    const std::string attrStr = NnopbaseGetAttrVal(executor->attrs); 
+    if (!attrStr.empty()) { 
+        OP_LOGI("Report op [%s] attr info cache: %s.", executor->opType, attrStr.c_str());
+        std::cout << "[test] report op " << executor->opType << " attr info cache: " << attrStr << std::endl;
+        opInfo->attrId = MsprofGetHashId(attrStr.c_str(), attrStr.size()); 
+    }
+
     ret = aclrtCacheLastTaskOpInfo(buffer, totalSize);
     if (ret != ACL_SUCCESS) {
         OP_LOGE(ACLNN_ERR_RUNTIME_ERROR, "Report op info cache failed, ret is [%d]", ret);
