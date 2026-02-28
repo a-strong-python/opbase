@@ -26,6 +26,7 @@ constexpr static int32_t MAX_INNER_A = 512; // 单位字节
 constexpr static double THRES_HOLD = 0.95;
 constexpr static int32_t A_STEP_LEN = 4;
 constexpr static int32_t AXES_STEP = 2; // A轴和R轴循环遍历的步长
+constexpr static uint64_t CACHE_LINE_SIZE = 512;
 
 /**
  * Ensure that the returned shape is non-scalar.
@@ -557,7 +558,7 @@ template <class Pattern>
 void ReduceOpTiling::ComputeCacheLineBlock(const uint64_t* shape)
 {
     uint64_t dSize = ge::GetSizeByDataType(opInput_.inputDtype);	 
-    uint64_t cacheSize = compileInfo_->cacheLineSize / dSize;
+    uint64_t cacheSize = CACHE_LINE_SIZE / dSize;
     uint64_t ubBlockSize = compileInfo_->ubBlockSize / dSize;
     uint64_t cacheLineShape = 1UL;
     uint64_t cacheLineStep = 1UL;
@@ -787,7 +788,7 @@ void ReduceOpTiling::ComputeProgressUnitA(const uint64_t* shape)
     uint64_t maxInnerA = resultBlock_ / opDag_.maxInputBytes;
     uint64_t dSize = ge::GetSizeByDataType(opInput_.inputDtype);	 
     uint64_t ubBlockSize = compileInfo_->ubBlockSize / dSize;	 
-    uint64_t cacheSize = compileInfo_->cacheLineSize / dSize;
+    uint64_t cacheSize = CACHE_LINE_SIZE / dSize;
     uint64_t innerR = unitR_.inner;
     uint64_t step = 1;
     int32_t iA;
@@ -882,7 +883,7 @@ ge::graphStatus ReduceOpTiling::CalcBasicBlock(const uint64_t* shape)
         resultBlock_ = basicBlock_ * ratio;
     } else {
         uint64_t resBlock = TryGetReduceBlock<Pattern>(shape, preInputBufferNum, preRestBufferNum, postBufferNum);
-        resultBlock_ = FloorAlign(resBlock, compileInfo_->cacheLineSize);
+        resultBlock_ = FloorAlign(resBlock, CACHE_LINE_SIZE);
         if (resultBlock_ < static_cast<uint64_t>(MAX_INNER_A)) {
             resultBlock_ = MAX_INNER_A;
         } else if (resultBlock_ > CACHE_BUF_SIZE) {
@@ -1114,7 +1115,7 @@ void ReduceOpTiling::CalcUserWorkSpace()
     uint64_t outSize = tilingData_->outSize;
     uint64_t size = opDag_.maxInputBytes;
     if (groupR > 1UL) {
-        workSpaceSize_ = compileInfo_->vectorCoreNum * CeilAlign(outSize * size, compileInfo_->cacheLineSize);
+        workSpaceSize_ = compileInfo_->vectorCoreNum * CeilAlign(outSize * size, CACHE_LINE_SIZE);
     }
     workspaces[0] = WORKSPACE_SIZE + workSpaceSize_;
 }
