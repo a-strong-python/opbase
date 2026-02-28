@@ -1292,6 +1292,7 @@ aclnnStatus NnopbaseExecutorRunWithWorkspace(NnopbaseExecutor *executor, rtStrea
     NnopbaseDumpData(executor, Adx::TensorType::INPUT, stream, executor->opType);
 
     // launch & profiling
+    NnopbaseExecutorCopyAttr(executor);
     RecordNnopbaseTime(executor, NnopbaseTimeIdx::kBeforeLaunch);
     // sizeInfo绑定下一次launch，此处设置需要紧接着launch函数，dump data内部会调用cpu的launch
     NNOPBASE_ASSERT_OK_RETVAL(NnopbaseArgsExceptionDumpAddr(executor));
