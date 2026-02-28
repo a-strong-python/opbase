@@ -814,6 +814,9 @@ void ReportAttrInfo(std::string &attrStr, uint64_t summaryId)
         return);
     auto res = MsprofReportCompactInfo(true, &compactInfo, sizeof(compactInfo));
     OP_LOGI("ReportAttrInfo, res = %d, compactInfo.timeStamp = %lu", res, compactInfo.timeStamp);
+    std::cout << "[yyf] indv attrid: " << id << std::endl;
+    std::cout << "[yyf] indv attrStr: " << attrStr << std::endl;
+    std::cout << "[yyf] indv attrStrSize: " << attrStr.size() << std::endl;
 }
 
 std::string GetLogApiInfo()

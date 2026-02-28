@@ -18,7 +18,7 @@ extern "C" {
 #endif
 
 typedef struct {
-    const void *addr;
+    void *addr;
     size_t size;
     bool isOptional;
     bool isVector;

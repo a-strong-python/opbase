@@ -220,7 +220,7 @@ NnopbaseUChar *NnopbaseCollecterGenStaticKey(NnopbaseUChar *verKey,
     }
     ge::DataType dtype = ge::DT_INT32;
     ge::Format format = ge::FORMAT_ND;
-    const NnopbaseUChar *addr = nullptr;
+    NnopbaseUChar *addr = nullptr;
     // input and output
     for (int64_t i = 0; i < tensorNumInfo->numTensors; i++) {
         if (tensors[i] == nullptr) {
@@ -257,14 +257,14 @@ NnopbaseUChar *NnopbaseCollecterGenStaticKey(NnopbaseUChar *verKey,
                 continue;
             }
             if (!attrs[j]->isVector) {
-                addr = op::internal::PtrCastTo<const NnopbaseUChar>(attrs[j]->addr);
+                addr = op::internal::PtrCastTo<NnopbaseUChar>(attrs[j]->addr);
                 length = attrs[j]->size;
                 verKey = NnopbaseExecutor8ByteCopy(length, verKey, addr);
             } else {
                 const size_t elementSize = attrs[j]->elementSize;
                 const size_t elementSizeNumber = attrs[j]->size / elementSize;
                 for (size_t i = 0U; i < elementSizeNumber; i++) {
-                    addr = op::internal::PtrCastTo<const NnopbaseUChar>(attrs[j]->addr) + elementSize * i;
+                    addr = op::internal::PtrCastTo<NnopbaseUChar>(attrs[j]->addr) + elementSize * i;
                     verKey = NnopbaseExecutor8ByteCopy(elementSize, verKey, addr);
                 }
             }

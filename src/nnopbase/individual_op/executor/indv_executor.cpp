@@ -901,6 +901,15 @@ void NnopbaseExecutorCopyCacheAttr(NnopbaseExecutor *executor)
     }
 }
 
+static void NnopbaseExecutorCopyCacheAttr2(NnopbaseExecutor *executor)
+{
+    size_t offset = 0;
+    for (size_t i = 0; i < executor->attrs.num; i++) {
+        executor->attrs.attrs[i].addr.addr = op::internal::PtrCastTo<void>(executor->args->attrsData.data() + offset);
+        offset += executor->attrs.attrs[i].addr.size;
+    }
+}
+
 static bool NnopbaseExecutorCachedArgs(NnopbaseExecutor *executor)
 {
     // 新流程有三种场景会走到这里：匹配到缓存但是非连续、args被占用导致没匹配到缓存和没匹配到缓存
@@ -984,6 +993,8 @@ aclnnStatus NnopbaseExecutorRunForWorkspace(NnopbaseExecutor *executor, uint64_t
     NnopbaseExecutorGetWorkspaceSizes(executor, workspaceLen);
     NnopbaseExecutorSaveArgs(executor);
     OP_LOGI("Finish RunForWorkspace for op %s, executor addr %p.", executor->opType, executor);
+    std::string attrStr = nnopbase::ToStr(executor->attrs);
+    std::cout << "[ly] phrase 1, " << executor->opType << " executot addr is " << executor << ", attr is: "<< attrStr << std::endl;
     return OK;
 }
 
@@ -1276,6 +1287,8 @@ aclnnStatus NnopbaseExecutorRunWithWorkspace(NnopbaseExecutor *executor, rtStrea
     NNOPBASE_ASSERT_NOTNULL_RETVAL(executor->args);
     NNOPBASE_ASSERT_NOTNULL_RETVAL(executor->args->binInfo);
     NnopbaseExecutorPrintIo(executor);
+    std::string attrStr = nnopbase::ToStr(executor->attrs);
+    std::cout << "[ly] phrase 2, " << executor->opType << " executot addr is " << executor << ", attr is: "<< attrStr << std::endl;
     // set workspace & update args
     NnopbaseExecutorSetWorkspaces(executor, workspace);
     NNOPBASE_ASSERT_OK_RETVAL(NnopbaseExecutorUpdateAddr(executor, workspace, workspaceLen));
@@ -1288,6 +1301,8 @@ aclnnStatus NnopbaseExecutorRunWithWorkspace(NnopbaseExecutor *executor, rtStrea
     NnopbaseDumpData(executor, Adx::TensorType::INPUT, stream, executor->opType);
 
     // launch & profiling
+    NnopbaseExecutorCopyCacheAttr2(executor);
+    std::cout << "[ly] copy end" << std::endl;
     RecordNnopbaseTime(executor, NnopbaseTimeIdx::kBeforeLaunch);
     // sizeInfo绑定下一次launch，此处设置需要紧接着launch函数，dump data内部会调用cpu的launch
     NNOPBASE_ASSERT_OK_RETVAL(NnopbaseArgsExceptionDumpAddr(executor));
