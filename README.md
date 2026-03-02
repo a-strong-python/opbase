@@ -11,6 +11,7 @@ opbase是[CANN](https://hiascend.com/software/cann) （Compute Architecture for 
 
 <img src="docs/zh/figures/architecture.png" alt="架构图"  width="700px" height="320px">
 
+
  ## 📝版本配套
  	 
 本项目源码会跟随CANN软件版本发布，关于CANN软件版本与本项目标签的对应关系请参阅[release仓库](https://gitcode.com/cann/release-management)中的相应版本说明。
