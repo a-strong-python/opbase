@@ -389,44 +389,6 @@ aclnnStatus NnopbaseReportAicpuAdditionInfo(const uint64_t timeStamp, const char
     return OK;
 }
 
-NnopbaseReportAicpuCacheInfo(const char *const opType, aclrtStream stream)
-{
-    aclrtStreamAttrValue value = {};
-    value.cacheOpInfoSwitch = 0;
-    OP_CHECK(stream != nullptr, OP_LOGW("stream is nullptr, do not support aclGraph profiling capture."), return);
-    aclError ret = aclrtGetStreamAttribute(stream, ACL_STREAM_ATTR_CACHE_OP_INFO, &value);
-    if (ret != ACL_SUCCESS) {
-        OP_LOGE(ACLNN_ERR_RUNTIME_ERROR, "Get stream attribute failed, ret is [%d]", ret);
-        return;
-    }
-    if (!static_cast<bool>(value.cacheOpInfoSwitch)) {
-        OP_LOGI("Profiling for AclGraph is disabled.");
-        return;
-    }
-    size_t totalSize = sizeof(op::internal::CacheOpInfoBasic);
-    void *buffer = malloc(totalSize);
-    OP_CHECK(buffer != nullptr, OP_LOGE(ACLNN_ERR_INNER, "malloc buffer failed, strerr[%s]", strerror(errno)), return);
-    (void)memset_s(buffer, totalSize, 0, totalSize);
-    op::internal::CacheOpInfoBasic *opInfo = static_cast<op::internal::CacheOpInfoBasic*>(buffer);
-    const size_t typeLen = strlen(opType);
-    const uint64_t typeHash = MsprofGetHashId(opType, typeLen);
-    opInfo->taskType = MSPROF_GE_TASK_TYPE_AI_CPU;
-    opInfo->numBlocks = 0;
-    opInfo->nodeId = typeHash;
-    opInfo->opType = typeHash;
-    opInfo->attrId = 0;
-    opInfo->opFlag = 0;
-    opInfo->tensorNum = 0;
-
-    ret = aclrtCacheLastTaskOpInfo(buffer, totalSize);
-    if (ret != ACL_SUCCESS) {
-        OP_LOGE(ACLNN_ERR_RUNTIME_ERROR, "Report op info cache failed, ret is [%d]", ret);
-    }
-    OP_LOGI("Report op [%s] info cache, task type[%u], numBlocks[%u], attrId[%llu] size[%zu]",
-        opType, MSPROF_GE_TASK_TYPE_AI_CPU, opInfo->numBlocks, opInfo->attrId, totalSize);
-    free(buffer);
-}
-
 void NnopbaseReportTimeStampInfo(const std::vector<MsprofAicTimeStampInfo> &timeStampInfo)
 {
     if ((op::internal::opProfilingSwitch.timeStampFlag) && !timeStampInfo.empty()) {
