@@ -96,7 +96,6 @@ class OPBASE_API ElewiseBaseTiling {
     template <typename T>
     void SetScalar(T value);
     int64_t GetBlockDim();
-    int64_t GetNumBlocks();
 
   private:
     int64_t GetScheMode();
@@ -112,7 +111,7 @@ class OPBASE_API ElewiseBaseTiling {
     char scalarData[ELEWISE_MAX_SCALAR_BYTES] = {0};
     gert::TilingContext* context_{nullptr};
     uint32_t offset = 0;
-    int64_t numBlocks;
+    int64_t blockDim;
     uint64_t coreNum{0};
     uint64_t ubSize{0};
     gert::Shape shape;
@@ -231,11 +230,20 @@ ge::graphStatus ElewiseBaseTiling::DoTiling(ElewiseTilingData& elewiseTilingData
     params.extraSize = {extraSize};
     params.bufferDivisor = {(OpDag::BufferNum + extraBufferNum) * params.maxDtypeBits};
 
+    OP_LOGI(context_, "params: maxDtypeBits=%ld, minDtypeBits=%ld, extraSize=[%ld], bufferDivisor=[%ld]",
+            params.maxDtypeBits, params.minDtypeBits, params.extraSize[0], params.bufferDivisor[0]);
+    OP_LOGI(context_, "OpDag::MaxDtypeBytes=%ld, OpDag::BufferNum=%ld",
+            OpDag::MaxDtypeBytes, OpDag::BufferNum);
+
     ElewiseTilingParams elewiseTilingParams;
     elewiseTilingParams.shape = shape;
     elewiseTilingParams.coreNum = coreNum;
     elewiseTilingParams.ubSize = ubSize;
     elewiseTilingParams.computeMap = {{0, params}};
+
+    OP_LOGI(context_, "ElewiseTilingParams: coreNum=%lu, ubSize=%lu",
+            elewiseTilingParams.coreNum, elewiseTilingParams.ubSize);
+
     status = ElewiseTiling(elewiseTilingParams, elewiseTilingData);
     if (status != ge::GRAPH_SUCCESS) {
         OP_LOGE(context_, "Do elewise tiling failed.");

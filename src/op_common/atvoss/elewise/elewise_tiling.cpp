@@ -76,20 +76,32 @@ ge::graphStatus ElewiseTiling(const ElewiseTilingParams& elewiseTilingParams, El
 
     int64_t coreNum = (dim0 * computeParams.minDtypeBits + MIN_TILING_BITS_SIZE_PER_CORE - 1) /
                       MIN_TILING_BITS_SIZE_PER_CORE;
+    OP_LOGD("ElewiseTiling", "coreNum (calculated) = %ld", coreNum);
     if (coreNum > elewiseTilingParams.coreNum) {
         coreNum = elewiseTilingParams.coreNum;
+        OP_LOGD("ElewiseTiling", "coreNum (capped) = %ld", coreNum);
     }
     int64_t blockFormer = ((dim0 + coreNum - 1) / coreNum + CACHE_LINE_BYTE_LENGTH - 1) / CACHE_LINE_BYTE_LENGTH * CACHE_LINE_BYTE_LENGTH;
+    OP_LOGD("ElewiseTiling", "blockFormer = %ld", blockFormer);
     int64_t blockNum = (dim0 + blockFormer - 1) / blockFormer;
+    OP_LOGD("ElewiseTiling", "blockNum = %ld", blockNum);
     int64_t blockTail = dim0 - (blockNum - 1) * blockFormer;
+    OP_LOGD("ElewiseTiling", "blockTail = %ld", blockTail);
 
     int64_t maxElemNum = GetMaxElemNum(elewiseTilingParams.ubSize, computeParams);
+    OP_LOGD("ElewiseTiling", "maxElemNum = %ld", maxElemNum);
     int64_t ubFormer = maxElemNum;
     OP_CHECK_IF(ubFormer == 0, OP_LOGE("ElewiseTiling", "ubFormer can not be 0"), return ge::GRAPH_FAILED);
+    OP_LOGD("ElewiseTiling", "ubFormer = %ld", ubFormer);
     int64_t ubLoopOfFormerBlock = (blockFormer + ubFormer - 1) / ubFormer;
+    OP_LOGD("ElewiseTiling", "ubLoopOfFormerBlock = %ld", ubLoopOfFormerBlock);
     int64_t ubLoopOfTailBlock = (blockTail + ubFormer - 1) / ubFormer;
+    OP_LOGD("ElewiseTiling", "ubLoopOfTailBlock = %ld", ubLoopOfTailBlock);
     int64_t ubTailOfFormerBlock = blockFormer - (ubLoopOfFormerBlock - 1) * ubFormer;
+    OP_LOGD("ElewiseTiling", "ubTailOfFormerBlock = %ld", ubTailOfFormerBlock);
     int64_t ubTailOfTailBlock = blockTail - (ubLoopOfTailBlock - 1) * ubFormer;
+    OP_LOGD("ElewiseTiling", "ubTailOfTailBlock = %ld", ubTailOfTailBlock);
+    OP_LOGD("ElewiseTiling", "ubTailOfTailBlock = %ld", ubTailOfTailBlock);
 
     uint64_t scheduleKey = GetScheduleKey();
 
@@ -170,7 +182,7 @@ void ElewiseBaseTiling::AdaptEleBaseTilingData16B(const ElewiseTilingData& elewi
     eleBaseTilingData16B.ubFormer = elewiseTilingData.ubFormer;
     eleBaseTilingData16B.coreNum = elewiseTilingData.coreNum;
 
-    numBlocks = elewiseTilingData.blockNum;
+    blockDim = elewiseTilingData.blockNum;
 }
 
 ge::graphStatus ElewiseBaseTiling::AdaptEleBaseTilingData24B(const ElewiseTilingData& elewiseTilingData) {
@@ -185,7 +197,7 @@ ge::graphStatus ElewiseBaseTiling::AdaptEleBaseTilingData24B(const ElewiseTiling
     Ele24BTilingData->ubFormer = elewiseTilingData.ubFormer;
     Ele24BTilingData->coreNum = elewiseTilingData.coreNum;
 
-    numBlocks = elewiseTilingData.blockNum;
+    blockDim = elewiseTilingData.blockNum;
     return ge::GRAPH_SUCCESS;
 }
 
@@ -201,7 +213,7 @@ ge::graphStatus ElewiseBaseTiling::AdaptEleBaseTilingData32B(const ElewiseTiling
     Ele32BTilingData->ubFormer = elewiseTilingData.ubFormer;
     Ele32BTilingData->coreNum = elewiseTilingData.coreNum;
 
-    numBlocks = elewiseTilingData.blockNum;
+    blockDim = elewiseTilingData.blockNum;
     return ge::GRAPH_SUCCESS;
 }
 
@@ -210,7 +222,7 @@ int64_t ElewiseBaseTiling::GetScheMode() {
 }
 
 int64_t ElewiseBaseTiling::GetBlockDim() {
-    return numBlocks;
+    return blockDim;
 }
 
 } // namespace Base
