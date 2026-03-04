@@ -92,16 +92,16 @@ inline void NnopbaseBuildTensorData(const NnopbaseExecutor *const executor, cons
 
 inline void NnopbaseBuildCacheTensorInfo(const NnopbaseExecutor *const executor, op::internal::CacheOpInfoBasic *opInfo)
 {
-    for (int32_t i = 0; i < executor->args->inputs.num; ++i) {
+    for (uint32_t i = 0U; i < executor->args->inputs.num; ++i) {
         NnopbaseBuildTensor(MSPROF_GE_TENSOR_TYPE_INPUT, executor->args->inputs, i, opInfo->tensorData[i]);
     }
-    for (int32_t i = 0; i < executor->args->outputs.num; ++i) {
+    for (uint32_t i = 0U; i < executor->args->outputs.num; ++i) {
         NnopbaseBuildTensor(MSPROF_GE_TENSOR_TYPE_OUTPUT, executor->args->outputs, i, opInfo->tensorData[i + executor->args->inputs.num]);
     }
 
 }
 
-inline void NnopbaseBuildCacheAttrInfo(const NnopbaseExecutor *const executor, op::internal::CacheOpInfoBasic *opInfo)
+inline void NnopbaseBuildCacheAttrInfo(NnopbaseExecutor *const executor, op::internal::CacheOpInfoBasic *opInfo)
 {
     size_t offset = 0U;
     for (size_t i = 0U; i < executor->attrs.num; ++i) {
@@ -115,7 +115,7 @@ inline void NnopbaseBuildCacheAttrInfo(const NnopbaseExecutor *const executor, o
     }
 }
 
-void NnopbaseReportCacheOpInfo(const NnopbaseExecutor *const executor, uint32_t numBlocks, uint32_t taskType,
+void NnopbaseReportCacheOpInfo(NnopbaseExecutor *const executor, uint32_t numBlocks, uint32_t taskType,
     aclrtStream stream)
 {
     aclrtStreamAttrValue value = {};
@@ -134,7 +134,7 @@ void NnopbaseReportCacheOpInfo(const NnopbaseExecutor *const executor, uint32_t 
     uint32_t totalNum = executor->args->inputs.num + executor->args->outputs.num;
     uint64_t itemId = executor->itemId;
     if (taskType == MSPROF_GE_TASK_TYPE_AI_CPU) {
-        totalNum = 0;
+        totalNum = 0U;
         itemId = executor->aicpuItemId;
     }
     size_t totalSize = sizeof(op::internal::CacheOpInfoBasic) + sizeof(MsrofTensorData) * totalNum;
