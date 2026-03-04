@@ -60,24 +60,24 @@ void TilingCtxHolder::BuildTilingCtx()
     OP_CHECK(tilingCtxValue_ != nullptr, OP_LOGE(ACLNN_ERR_INNER, "malloc failed. [%zu]", tilingValueSize), return );
     (void)memset_s(tilingCtxValue_, tilingValueSize, 0, tilingValueSize);
 
-    // launch_args|tiling_data
-    size_t tilingDataSize = LAUNCH_ARG_SIZE + MAX_TILING_DATA_SIZE + sizeof(TilingData);
-    ExtendedTilingBuffer *extendedBuffer = new (std::nothrow) ExtendedTilingBuffer();
-    OP_CHECK(extendedBuffer != nullptr, OP_LOGE(ACLNN_ERR_INNER, "malloc failed. [%zu]", sizeof(ExtendedTilingBuffer)),
+    // Create ExtendedRtsArgBuffer with launch_arg and tiling_host_data capacities
+    ExtendedRtsArgBuffer *extendedBuffer = new (std::nothrow) ExtendedRtsArgBuffer();
+    OP_CHECK(extendedBuffer != nullptr, OP_LOGE(ACLNN_ERR_INNER, "malloc failed. [%zu]", sizeof(ExtendedRtsArgBuffer)),
         return );
-    aclnnStatus res = extendedBuffer->Init(tilingDataSize);
-    OP_CHECK(res == ACLNN_SUCCESS, OP_LOGE(ACLNN_ERR_INNER, "failed to init extended buffer. [%zu]", tilingDataSize),
+    aclnnStatus res = extendedBuffer->Init(LAUNCH_ARG_SIZE, MAX_TILING_DATA_SIZE);
+    OP_CHECK(res == ACLNN_SUCCESS, OP_LOGE(ACLNN_ERR_INNER, "failed to init extended buffer."),
         return );
-    tilingData_ = static_cast<TilingData *>(extendedBuffer->Data());
-    OP_CHECK(tilingData_ != nullptr, OP_LOGE(ACLNN_ERR_INNER, "get tiling data is nullptr."), return );
-    tilingData_->capacity_ = MAX_TILING_DATA_SIZE;
-    tilingData_->data_size_ = 0;
 
-    // reserve launch arg space for kernel args when launching.
-    extendedBuffer->Seek(sizeof(TilingData) + LAUNCH_ARG_SIZE);
-    tilingData_->data_ = extendedBuffer->Data();
+    // TilingData struct is at the beginning of the buffer
+    tilingData_ = static_cast<TilingData *>(static_cast<void *>(
+        static_cast<uint8_t *>(extendedBuffer->GetLaunchArgAddr()) - sizeof(TilingData)));
+    OP_CHECK(tilingData_ != nullptr, OP_LOGE(ACLNN_ERR_INNER, "get tiling data is nullptr."), return );
+    tilingData_->capacity_ = extendedBuffer->GetTilingHostDataCapacity();
+    tilingData_->data_size_ = 0;
+    tilingData_->data_ = extendedBuffer->GetTilingHostDataAddr();
     tilingData_->buffer_ = extendedBuffer;
-    OP_LOGI("TilingData: %p, cap: %zu", tilingData_, MAX_TILING_DATA_SIZE);
+    OP_LOGI("TilingData: %p, cap: %zu, launchArgCap: %zu",
+            tilingData_, tilingData_->capacity_, extendedBuffer->GetLaunchArgCapacity());
 
     workspaceSizeVec_ = gert::ContinuousVector::Create<size_t>(MAX_WORKSPACE_NUM);
     if (workspaceSizeVec_ == nullptr) {
@@ -104,8 +104,10 @@ aclnnStatus TilingCtxHolder::UpdateTilingCtx(const KernelContextHolder *kernelCt
 {
     CHECK_COND(kernelCtx != nullptr, ACLNN_ERR_RUNTIME_ERROR, "kernelCtx is NULL");
     CHECK_COND(tilingParseCtx != nullptr, ACLNN_ERR_RUNTIME_ERROR, "tilingParseCtx is NULL");
-    // Reset tiling data.
+    // Reset tiling data
     tilingData_->data_size_ = 0;
+    tilingData_->buffer_->SetTilingHostDataSize(0);
+    tilingData_->buffer_->ResetOffset();
     *tilingOutput_.atomicCleanFlag_ = false;
     *tilingOutput_.numBlocks_ = 0;
     *tilingOutput_.tilingKey_ = 0;
@@ -156,8 +158,10 @@ aclnnStatus TilingCtxHolder::UpdateTilingCtx(const KernelContextHolder *kernelCt
 aclnnStatus TilingCtxHolder::UpdateTilingCtx(const KernelContextHolder *kernelCtx)
 {
     CHECK_COND(kernelCtx != nullptr, ACLNN_ERR_RUNTIME_ERROR, "kernelCtx is NULL");
-    // Reset tiling data.
+    // Reset tiling data
     tilingData_->data_size_ = 0;
+    tilingData_->buffer_->SetTilingHostDataSize(0);
+    tilingData_->buffer_->ResetOffset();
     *tilingOutput_.atomicCleanFlag_ = false;
     *tilingOutput_.numBlocks_ = 0;
     *tilingOutput_.tilingKey_ = 0;

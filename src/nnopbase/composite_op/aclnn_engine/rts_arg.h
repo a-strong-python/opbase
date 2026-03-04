@@ -307,7 +307,7 @@ private:
 // ffts_addr, input_addrs, output_addrs, outshape_addrs, workspace_addrs, tiling_addr, overflow_addr, host_data...
 class RtsArg {
 public:
-    explicit RtsArg(bool hasFftsAddr, const LaunchArgInfo &argInfo, size_t hostDataCap, ExtendedTilingBuffer *buffer);
+    explicit RtsArg(bool hasFftsAddr, const LaunchArgInfo &argInfo, size_t hostDataCap, ExtendedRtsArgBuffer *buffer);
     ~RtsArg();
     aclnnStatus FillArgs(bool assertFlag = false);
     LaunchArgCache *DumpToCache();
@@ -354,7 +354,7 @@ private:
         hostAddr_++;
     }
 
-    ExtendedTilingBuffer *GetExtendedTilingBuffer()
+    ExtendedRtsArgBuffer *GetExtendedRtsArgBuffer()
     {
         return buffer_;
     }
@@ -375,7 +375,7 @@ private:
     void *exceptionDumpAddr_{nullptr};
     uint32_t exceptionDumpIndex_{0};
 
-    ExtendedTilingBuffer *buffer_{nullptr};
+    ExtendedRtsArgBuffer *buffer_{nullptr};
 
     static constexpr size_t MAX_HOST_INFO_NUM = 16;
     static constexpr size_t PTR_SIZE = 8;
