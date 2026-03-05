@@ -140,7 +140,7 @@ Self-extractable archive "cann-opbase_${cann_version}_linux-${arch}.run" success
 
 1. **检查基础环境是否完备**
 
-    请确保已按[环境部署](../context/quick_install.md)完成基础环境搭建，包括CANN包安装、源码下载等。
+    请确保已完成[环境准备](#环境准备)，包括CANN包安装、源码下载等。
 
     - 在联网环境中，进入[本项目主页](https://gitcode.com/cann/ops-cv)，通过`下载ZIP`或`clone`按钮，根据指导完成源码下载。
     - 连接离线环境，上传源码至您指定的目录下。若下载的是源码压缩包，请先进行解压。
@@ -149,7 +149,7 @@ Self-extractable archive "cann-opbase_${cann_version}_linux-${arch}.run" success
 
     在联网环境中提前下载第三方软件，目前有如下方式，请按需选择：
     
-    - 方式1：根据[第三方软件依赖](#第三方软件依赖)提供的表格手动下载，若从其他地址下载，请确保版本号一致。
+    - 方式1：根据[第三方软件依赖](#第三方软件依赖)提供的表格手动下载，若从其他地址下载，注意版本号一致。
       
     - 方式2：通过[third_lib_download.py](../../../scripts/tools/third_lib_download.py)脚本一键下载，该脚本在本项目`scripts/tools/`目录，下载该脚本并执行如下命令：
       
