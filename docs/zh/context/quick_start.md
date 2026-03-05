@@ -101,7 +101,6 @@ bash install_deps.sh
 
 编译命令通过根目录**build.sh**实现，`bash build.sh --help`命令可查看所有功能参数，详细介绍参考[build参数说明](./build.md#参数说明)。
 
-
 ### 联网编译
 
 1. **编译opbase包**
@@ -155,7 +154,7 @@ bash install_deps.sh
         ```bash
         python ${scripts_dir}/third_lib_download.py
         ```
-    \$\{scripts\_dir\}表示脚本存放路径，下载的第三方软件包默认存放在当前脚本所在目录。
+        \$\{scripts\_dir\}表示脚本存放路径，下载的第三方软件包默认存放在当前脚本所在目录。
 
 3. **编译算子包**
 
