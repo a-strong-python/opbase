@@ -225,10 +225,9 @@ public:
             launchCfg.funcHandle = isFatbin_ ? funcHandleWithTilingKey_[currDevId_][tilingkey].GetVar() :
                                                funcHandleWithKernelName_[currDevId_].GetVar();
             launchCfg.tilingKey = tilingkey;
-            launchCfg.kernelNameOfNoFatBin = kernelNameOfNoFatBin_.c_str();
             launchCfg.numBlocks = numBlocks;
             launchCfg.schemMode = *(res->scheduleMode_);
-            launchCfg.localMemorySize = *(res->localMemorySize_);
+            launchCfg.dynUBufSize = *(res->dynUBufSize_);
             launchCfg.blockDimOffset = 0;
             launchCfg.engineType = isVectorCoreEnableScenario_ ? LaunchKernelEngineType::VECTOR_CORE_ENGINE_AIC
                                                                : LaunchKernelEngineType::NO_VECTOR_CORE;
@@ -264,7 +263,9 @@ public:
                         GenSummaryItemId(GetThreadLocalContext().logInfo_.l2ApiName,
                             GetThreadLocalContext().logInfo_.l0Name,
                             op::OpTypeDict::ToString(opType_).GetString());
-                    CacheDfxInfo(numBlocks, GetThreadLocalContext().profilingInfoId_, GetTaskInfo(tilingkey, args), false);
+                    TaskInfo tskInfo = GetTaskInfo(tilingkey, args);
+                    tskInfo.attrId = GetAttrId(args);
+                    CacheDfxInfo(numBlocks, GetThreadLocalContext().profilingInfoId_, tskInfo, false);
                 } else {
                     GetThreadLocalContext().memSetProfilingInfoId_.summaryItemId_ =
                         GenSummaryItemId(GetThreadLocalContext().logInfo_.l2ApiName,
@@ -520,7 +521,7 @@ public:
             launchCfg.numBlocks = blockdimAic;
             launchCfg.schemMode = *(res->scheduleMode_);
             launchCfg.blockDimOffset = 0;
-            launchCfg.localMemorySize = 0;
+            launchCfg.dynUBufSize = 0;
             launchCfg.engineType = LaunchKernelEngineType::VECTOR_CORE_ENGINE_AIC;
 
             rtsArg.ReportExceptionDumpInfo();
@@ -568,7 +569,7 @@ public:
             launchCfg.numBlocks = blockdimAiv;
             launchCfg.schemMode = *(res->scheduleMode_);
             launchCfg.blockDimOffset = blockdimAic;
-            launchCfg.localMemorySize = 0;
+            launchCfg.dynUBufSize = 0;
             launchCfg.engineType = LaunchKernelEngineType::VECTOR_CORE_ENGINE_AIV;
 
             rtsArg.ReportExceptionDumpInfo();
@@ -1235,7 +1236,7 @@ private:
     thread_local static std::vector<MemSetTensorInfo> memSetValueCtx_;
     bool hasWorkspace_{false};
     FVector<size_t> staticWorkspaceSize_;
-    int64_t staticBlockDim_;
+    int64_t staticBlockDim_{0};
     bool interCoreSync_{false};
     uint8_t scheduleMode_{0};
     std::string staticImplMode_;
@@ -1377,15 +1378,18 @@ public:
         OP_LOGD("implMode %ld, determin %ld. tensor size %zu, dynamic size %zu, attr size %zu, value depend size %zu.",
                 implMode, determinConfig,
                 tensors.size(), dynamicCount.size(), attrsVec.size(), valueDependIndex_.size());
-        simpKey = NnopbaseFindStaticKernel(opTypeStr_.c_str(), (tensors.data()),
-            static_cast<int64_t>(tensors.size()),
-            dynamicIndex.data(),
-            dynamicCount.data(),
-            static_cast<int64_t>(dynamicCount.size()),
+        OP_LOGD("Finding static kernel with [aicNum %u, aivNum %u].",
+             GetThreadLocalContext().opConfigInfo_.aicNum_, GetThreadLocalContext().opConfigInfo_.aivNum_);
+        NnopbaseStaticTensorNumInfo tensorNumInfo { static_cast<int64_t>(tensors.size()),
+            static_cast<int64_t>(dynamicCount.size()), static_cast<int64_t>(attrsVec.size()),
+            static_cast<int64_t>(valueDependIndex_.size()) };
+        NnopbaseStaticRuntimeInfo staticRuntimeInfo {opTypeStr_, GetThreadLocalContext().opConfigInfo_.aicNum_,
+            GetThreadLocalContext().opConfigInfo_.aivNum_, implMode, determinConfig};
+        simpKey = NnopbaseFindStaticKernel((tensors.data()),
             const_cast<const NnopbaseAttrAddr **>(attrsVec.data()),
-            static_cast<int64_t>(attrsVec.size()),
-            implMode, determinConfig,
-            valueDependIndex_.data(), valueDependIndex_.size());
+            valueDependIndex_.data(),
+            &tensorNumInfo,
+            &staticRuntimeInfo);
         if (simpKey != nullptr) {
             OP_LOGD("Simp key is %s", simpKey);
         } else {

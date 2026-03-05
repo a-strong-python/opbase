@@ -78,7 +78,7 @@ constexpr uint32_t PRINT_ARGS_STEP = 4;
 constexpr int64_t UNKNOWN_DIM_NUM = -2;
 constexpr int64_t CUSTOMIZED_SIMPLIFIED_KEY = 2;
 constexpr int64_t IGNORE_ATTR_SIMPLIFIED_KEY = 0;
-constexpr size_t MAX_CUSTOMIZED_SIMPLIFIED_KEY_LEN = 128;
+constexpr size_t MAX_CUSTOMIZED_SIMPLIFIED_KEY_LEN = 256;
 constexpr char const *ALL_PRECISION_MODE =
     "high_performance,high_precision,enable_float_32_execution,enable_hi_float_32_execution";
 
@@ -646,8 +646,7 @@ void OpKernelBin::SetMemSetFlagFromJson()
 uint64_t OpKernelBin::GetAttrId(OpArgContext *args)
 {
     uint64_t aclGraphAttrId = 0;
-    if ((op::internal::opProfilingSwitch.level2ProfilingFlag) && (opKernel_ != nullptr)) {
-        // only level2 profiling need to report attr info
+    if (GetThreadLocalContext().cacheOpInfoSwitch_ && opKernel_ != nullptr) {
         std::string attrStrId;
         if (args->ContainsOpArgType(op::OP_ATTR_ARG)) {
             op::internal::ReportAttrInfo(

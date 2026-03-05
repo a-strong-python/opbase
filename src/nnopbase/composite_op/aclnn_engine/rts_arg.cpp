@@ -255,10 +255,10 @@ void RtsArg::ReportExceptionDumpInfo() const
 
 aclnnStatus RtsArg::LaunchKernel(aclrtStream stream, const KernelLaunchConfig &launchCfg)
 {
-    OP_LOGI("Launch kernel engine type: %d, numBlocks: %u, scheduleMode: %u, blockDimOffset: %u, localMemorySize: %u, "
+    OP_LOGI("Launch kernel engine type: %d, numBlocks: %u, scheduleMode: %u, blockDimOffset: %u, dynUBufSize: %u, "
         "funcHandle: %p, print arg result: %d",
         static_cast<int>(launchCfg.engineType), launchCfg.numBlocks, launchCfg.schemMode, launchCfg.blockDimOffset,
-        launchCfg.localMemorySize, launchCfg.funcHandle, PrintRtArg(rtArg_));
+        launchCfg.dynUBufSize, launchCfg.funcHandle, PrintRtArg(rtArg_));
 
     std::vector<aclrtLaunchKernelAttr> kernelAttrs;
     kernelAttrs.reserve(KERNEL_ATTRS_SIZE_THREE);
@@ -268,8 +268,8 @@ aclnnStatus RtsArg::LaunchKernel(aclrtStream stream, const KernelLaunchConfig &l
 
     if (launchCfg.engineType == LaunchKernelEngineType::NO_VECTOR_CORE) {
         kernelAttrs.emplace_back();
-        kernelAttrs.back().id = ACL_RT_LAUNCH_KERNEL_ATTR_LOCAL_MEMORY_SIZE;
-        kernelAttrs.back().value.localMemorySize = launchCfg.localMemorySize;
+        kernelAttrs.back().id = static_cast<aclrtLaunchKernelAttrId>(LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE);
+        kernelAttrs.back().value.localMemorySize = launchCfg.dynUBufSize;
     } else if (launchCfg.engineType == LaunchKernelEngineType::VECTOR_CORE_ENGINE_AIC ||
         launchCfg.engineType == LaunchKernelEngineType::VECTOR_CORE_ENGINE_AIV) {
         kernelAttrs.emplace_back();
@@ -356,7 +356,7 @@ void RtsArg::AppendExceptionDumpAddr(bool assertFlag)
 
 aclnnStatus RtsArg::AppendFftsAddr()
 {
-    void *modeAddr = 0;
+    void *modeAddr = nullptr;
     aclError rc = aclrtGetHardwareSyncAddr(&modeAddr);
     OP_CHECK(rc == ACL_SUCCESS, OP_LOGE(ACLNN_ERR_RUNTIME_ERROR, "aclrtGetHardwareSyncAddr failed: %d", rc),
         return ACLNN_ERR_RUNTIME_ERROR);
@@ -378,6 +378,9 @@ aclnnStatus RtsArg::AppendHostArg(void *hostData, size_t hostDataSize)
 
     size_t alignLen = AlignSize(hostDataSize, HOST_VALUE_ALIGNMENT);
 
+    // Record data start position before writing to avoid unsigned integer wraparound
+    void *dataStart = GetExtendedTilingBuffer()->Data();
+
     if (!isEmptyData) {
         OP_CHECK(GetExtendedTilingBuffer()->Append(hostData, hostDataSize) == ACLNN_SUCCESS,
             OP_LOGE(ACLNN_ERR_INNER, "failed to append host data. size: %zu", hostDataSize), return ACLNN_ERR_INNER);
@@ -391,12 +394,12 @@ aclnnStatus RtsArg::AppendHostArg(void *hostData, size_t hostDataSize)
         OP_CHECK((memset_s(GetExtendedTilingBuffer()->Data(), hostDataSize, 0, hostDataSize) == EOK),
             OP_LOGW("Failed to memset."),
             ;);
+        CHECK_RET_CODE(GetExtendedTilingBuffer()->Seek(hostDataSize), "failed to seek buffer, len %zu.", hostDataSize);
     }
 
     placeHolderInfo_.emplace_back(aclrtPlaceHolderInfo{
         static_cast<decltype(rtArg_.placeHolderInfoPtr->addrOffset)>(PtrOffset(rtArg_.args, hostAddr_)),
-        static_cast<decltype(rtArg_.placeHolderInfoPtr->dataOffset)>(
-        PtrOffset(rtArg_.args, PtrShift(GetExtendedTilingBuffer()->Data(), -hostDataSize))) });
+        static_cast<decltype(rtArg_.placeHolderInfoPtr->dataOffset)>(PtrOffset(rtArg_.args, dataStart)) });
     tensorOffset_.push_back(PtrOffset(rtArg_.args, hostAddr_) / PTR_SIZE);
     hostAddr_++;
     OP_CHECK(GetExtendedTilingBuffer()->Seek(alignLen - hostDataSize) == ACLNN_SUCCESS,
@@ -410,7 +413,10 @@ aclnnStatus RtsArg::AppendDevicePtrArg(const aclTensorList *tensors, size_t data
     size_t hostDataSize = dataSize + tensors->Size() * PTR_SIZE;
     size_t alignSize = AlignSize(hostDataSize, HOST_VALUE_ALIGNMENT);
 
-    int64_t *dataPtr = static_cast<int64_t *>(GetExtendedTilingBuffer()->Data());
+    // Record data start position before writing to avoid unsigned integer wraparound
+    void *dataStart = GetExtendedTilingBuffer()->Data();
+
+    int64_t *dataPtr = PtrCastTo<int64_t>(dataStart);
     OP_CHECK(GetExtendedTilingBuffer()->Seek(dataSize) == ACLNN_SUCCESS,
         OP_LOGE(ACLNN_ERR_INNER, "failed to seek buffer, len %zu.", dataSize), return ACLNN_ERR_INNER);
     int64_t *devicePtr = reinterpret_cast<int64_t *>(GetExtendedTilingBuffer()->Data());
@@ -445,8 +451,7 @@ aclnnStatus RtsArg::AppendDevicePtrArg(const aclTensorList *tensors, size_t data
 
     placeHolderInfo_.emplace_back(aclrtPlaceHolderInfo{
         static_cast<decltype(rtArg_.placeHolderInfoPtr->addrOffset)>(PtrOffset(rtArg_.args, hostAddr_)),
-        static_cast<decltype(rtArg_.placeHolderInfoPtr->dataOffset)>(
-        PtrOffset(rtArg_.args, PtrShift(GetExtendedTilingBuffer()->Data(), -hostDataSize))) });
+        static_cast<decltype(rtArg_.placeHolderInfoPtr->dataOffset)>(PtrOffset(rtArg_.args, dataStart)) });
     hostAddr_++;
     OP_CHECK(GetExtendedTilingBuffer()->Seek(alignSize - hostDataSize) == ACLNN_SUCCESS,
         OP_LOGE(ACLNN_ERR_INNER, "failed to seek buffer, len %zu.", alignSize - hostDataSize), return ACLNN_ERR_INNER);
@@ -784,10 +789,10 @@ aclnnStatus LaunchArgCache::UpdateFunctionHandle(KernelLaunchConfig& launchCfg)
 
 aclnnStatus LaunchArgCache::LaunchKernelFromCache(aclrtStream stream, rtArgs_t& rtArg, KernelLaunchConfig& launchCfg)
 {
-    OP_LOGD("Launch kernel engine type: %d, numBlocks: %u, scheduleMode: %u, blockDimOffset: %u, localMemorySize: %u, "
+    OP_LOGD("Launch kernel engine type: %d, numBlocks: %u, scheduleMode: %u, blockDimOffset: %u, dynUBufSize: %u, "
         "funcHandle: %p",
         static_cast<int>(launchCfg.engineType), launchCfg.numBlocks, launchCfg.schemMode, launchCfg.blockDimOffset,
-        launchCfg.localMemorySize, launchCfg.funcHandle);
+        launchCfg.dynUBufSize, launchCfg.funcHandle);
 
     std::vector<aclrtLaunchKernelAttr> kernelAttrs;
     kernelAttrs.reserve(KERNEL_ATTRS_SIZE_FOUR);
@@ -795,8 +800,8 @@ aclnnStatus LaunchArgCache::LaunchKernelFromCache(aclrtStream stream, rtArgs_t& 
     kernelAttrs.back().id = ACL_RT_LAUNCH_KERNEL_ATTR_SCHEM_MODE;
     kernelAttrs.back().value.schemMode = launchCfg.schemMode;
     kernelAttrs.emplace_back();
-    kernelAttrs.back().id = ACL_RT_LAUNCH_KERNEL_ATTR_LOCAL_MEMORY_SIZE;
-    kernelAttrs.back().value.localMemorySize = launchCfg.localMemorySize;
+    kernelAttrs.back().id = static_cast<aclrtLaunchKernelAttrId>(LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE);
+    kernelAttrs.back().value.localMemorySize = launchCfg.dynUBufSize;
     if (launchCfg.engineType == LaunchKernelEngineType::VECTOR_CORE_ENGINE_AIC) {
         kernelAttrs.emplace_back();
         kernelAttrs.back().id = ACL_RT_LAUNCH_KERNEL_ATTR_BLOCKDIM_OFFSET;

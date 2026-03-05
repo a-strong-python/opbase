@@ -231,7 +231,7 @@ uint64_t GenSummaryItemId(const char *l2Name, const char *l0Name, const char *op
 int32_t RecordOpArgCallbacker::RecordOpArgCallback(
     [[maybe_unused]] uint64_t dumpSwitch, [[maybe_unused]] char *dumpConfig, [[maybe_unused]] int32_t size)
 {
-    SetOpProfilingRecordArgFlag((dumpSwitch & Adx::OP_INFO_RECORD_DUMP) ? true : false);
+    SetOpProfilingRecordArgFlag((dumpSwitch & Adx::OP_INFO_RECORD_DUMP) != 0 ? true : false);
     OP_LOGI("RecordOpArgCallback, get record op arg flag = %d", GetOpProfilingRecordArgFlag());
     return 0;
 }
@@ -239,7 +239,7 @@ int32_t RecordOpArgCallbacker::RecordOpArgCallback(
 int32_t RecordOpArgCallbacker::RecordOpArgDump(
     [[maybe_unused]] uint64_t dumpSwitch, [[maybe_unused]] char *dumpConfig, [[maybe_unused]] int32_t size)
 {
-    SetOpProfilingRecordArgFlag((dumpSwitch & Adx::OP_INFO_RECORD_DUMP) ? true : false);
+    SetOpProfilingRecordArgFlag((dumpSwitch & Adx::OP_INFO_RECORD_DUMP) != 0 ? true : false);
     if (!GetOpProfilingRecordArgFlag()) {
         OP_LOGI("Record stop, start RecordOpArgDump");
         int32_t res = aclnnOpInfoRecord::OpInfoDump();
@@ -476,7 +476,7 @@ void ReportCacheOpInfo(const TaskInfo &taskInfo, OpArgContext *args, const uint6
     cacheOpInfoBasic.nodeId = GenSummaryItemId(GetThreadLocalContext().logInfo_.l2ApiName,
         GetThreadLocalContext().logInfo_.l0Name,
         op::OpTypeDict::ToString(opType).GetString());
-    cacheOpInfoBasic.opType = GenKernelLauncherId(GetThreadLocalContext().logInfo_.l0Name);
+    cacheOpInfoBasic.opType = GenKernelLauncherId(op::OpTypeDict::ToString(opType).GetString());
     uint32_t numBlocks = op::internal::GetThreadLocalContext().numBlocks_;
     OP_LOGI("numBlocks is %u, taskInfo.ration is %u", numBlocks, taskInfo.ration);
     if (taskInfo.ration == OP_DFX_TASK_RATION_TWO) {

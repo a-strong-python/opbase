@@ -15,7 +15,11 @@
 #ifndef ASCENDC_BROADCAST_UTILS_H_
 #define ASCENDC_BROADCAST_UTILS_H_
 
+#if ASC_DEVKIT_MAJOR >=9
+#include "basic_api/kernel_vec_intf.h"
+#else
 #include "kernel_operator.h"
+#endif
 namespace Ops {
 namespace Base {
 static constexpr int64_t BROADCAST_MAX_DIMS = 8;
@@ -270,10 +274,10 @@ __aicore__ inline void BroadcastNddmaWithLoopContiguousFuseAxis(AscendC::GlobalT
     int64_t nddmaProduct = BroadcastFuseAxes(outputDims2, ubSplitAxis, shapeLen - NDDMA_MAX_DIMS);
     for (int64_t i = 0; i < nddmaProduct; i++) {
       if (i != 0) {
-        BroadcastUpdateNddmaAxesIndices(nddmaIndices, outputDims, ubSplitAxis, shapeLen - NDDMA_MAX_DIMS - 1 - ubSplitAxis);
+        BroadcastUpdateNddmaAxesIndices(nddmaIndices, outputDims2, ubSplitAxis, shapeLen - NDDMA_MAX_DIMS - 1 - ubSplitAxis);
       }
-      int64_t nddmaGmOffset = BroadcastGetNddmaOffset(nddmaIndices, inputStrides, ubSplitAxis, shapeLen - NDDMA_MAX_DIMS);
-      int64_t nddmaUbOffset = BroadcastGetNddmaOffset(nddmaIndices, outputStrides, ubSplitAxis, shapeLen - NDDMA_MAX_DIMS);
+      int64_t nddmaGmOffset = BroadcastGetNddmaOffset(nddmaIndices, inputStrides2, ubSplitAxis, shapeLen - NDDMA_MAX_DIMS);
+      int64_t nddmaUbOffset = BroadcastGetNddmaOffset(nddmaIndices, outputStrides2, ubSplitAxis, shapeLen - NDDMA_MAX_DIMS);
       if constexpr (AscendC::IsSameType<T1, T2>::value) {
         AscendC::DataCopy<T1, NDDMA_MAX_DIMS, config>(outputTensor[nddmaUbOffset], inputGm[gmOffset + nddmaGmOffset], paramsMain);
       } else {
