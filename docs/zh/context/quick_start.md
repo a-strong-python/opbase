@@ -109,14 +109,13 @@ bash install_deps.sh
     进入项目根目录，执行如下编译命令：
 
     ```bash
-bash build.sh
+    bash build.sh
     ```
     若提示如下信息，则说明编译成功。
     
     ```bash
 Self-extractable archive "cann-opbase_${cann_version}_linux-${arch}.run" successfully created.
-    ```
-    
+    ```    
     编译成功后，run包存储于build_out目录下。
 
 2. **安装opbase包**
