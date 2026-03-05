@@ -43,7 +43,7 @@ aclnnStatus NnopbaseGetHcomResource(NnopbaseExecutor *executor, rtStream_t const
         } else {
             NNOPBASE_ASSERT_OK_RETVAL(nnopbase::IndvHcclWrapper::GetInstance().HcclAllocComResourceByTiling(commHandle,
                 stream,
-                ((NnopbaseTilingData *)executor->args->tilingInfo.tilingData)->GetData(),
+                (op::internal::PtrCastTo<NnopbaseTilingData>(executor->args->tilingInfo.tilingData))->GetData(),
                 &contextAddr));
         }
         executor->contextAddr.push_back(contextAddr);
