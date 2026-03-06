@@ -59,8 +59,8 @@ std::vector<aclrtLaunchKernelAttr> CreateRtsLaunchCfgAttrs(uint8_t scheMode, uin
         attrs.push_back(numBlocksOffsetAttr);
     } else {
         aclrtLaunchKernelAttr simtModeAttr = {
-            .id = ACL_RT_LAUNCH_KERNEL_ATTR_LOCAL_MEMORY_SIZE,
-            .value = { .localMemorySize = dynUbufSize },
+            .id = ACL_RT_LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE,
+            .value = { .dynUBufSize = dynUbufSize },
         };
         attrs.push_back(simtModeAttr);
     }
