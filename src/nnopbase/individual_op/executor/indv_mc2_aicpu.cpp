@@ -257,7 +257,7 @@ aclnnStatus NnopbaseFusionKernelLaunch(NnopbaseExecutor *const executor, rtStrea
     launchAttr[0].id = RT_LAUNCH_ATTRIBUTE_BLOCKDIM;
     launchAttr[0].value.blockDim = numBlocks;
     rtLaunchConfig_t launchCfg = {launchAttr, 1U};
-    rtAicoreFusionInfo_t aicoreInfo = {executor->args->binInfo->ccuBinHandle, tilingKey, &launchCfg};
+    rtAicoreFusionInfo_t aicoreInfo = {executor->args->binInfo->ccuBinHandle, tilingKey, &launchCfg, nullptr};
     rtFunsionTaskInfo_t fusionTaskInfo = {};
     rtCcuTaskGroup_t ccuTaskGroup = {};
     rtAicpuFusionInfo_t aicpuInfo = {};
