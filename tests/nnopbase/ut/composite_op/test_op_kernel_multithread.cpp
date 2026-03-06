@@ -107,7 +107,7 @@ static bool CheckRtKernelLaunchCfgLocalMemSize(aclrtLaunchKernelCfg *cfg, uint32
 {
     for (size_t idx = 0U; idx < cfg->numAttrs; idx++) {
         if (cfg->attrs[idx].id == LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE) {
-            EXPECT_EQ(cfg->attrs[idx].value.localMemorySize, dynUBufSize);
+            EXPECT_EQ(cfg->attrs[idx].value.dynUBufSize, dynUBufSize);
             return true;
         }
     }

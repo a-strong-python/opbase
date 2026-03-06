@@ -596,8 +596,8 @@ aclnnStatus NnopbaseLaunchMemsetTask(NnopbaseExecutor *executor, rtStream_t stre
         }
         if (dynUBufSize != 0U) {
             aclrtLaunchKernelAttr simtModeAttr = {
-                .id = ACL_RT_LAUNCH_KERNEL_ATTR_LOCAL_MEMORY_SIZE,
-                .value = { .localMemorySize = dynUBufSize },
+                .id = ACL_RT_LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE,
+                .value = { .dynUBufSize = dynUBufSize },
             };
             attrs.push_back(simtModeAttr);
         }
