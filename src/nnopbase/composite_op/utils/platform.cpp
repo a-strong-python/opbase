@@ -164,6 +164,7 @@ bool PlatformInfoImpl::GetFftsPlusMode() const
 
 NpuArch PlatformInfoImpl::GetCurNpuArch() const
 {
+    OP_LOGI("impl npuArch: %u", static_cast<uint32_t>(npuArch_));
     return npuArch_;
 }
 
@@ -311,8 +312,8 @@ void PlatformInfoImpl::InitNpuArch()
         npuArch_ = NpuArch::DAV_RESV;
         return;
     }
-    OP_LOGI("Npu arch get from rtGetSocSpec: %s, change to uint32_t: %u", archVal, npuArchVal);
     npuArch_ = static_cast<NpuArch>(npuArchVal);
+    OP_LOGI("Npu arch get from rtGetSocSpec: %s, uint32_t: %u, npuArch: %u", archVal, npuArchVal, static_cast<uint32_t>(npuArch_));
 }
 
 bool PlatformInfo::CheckSupport(op::SocSpec socSpec, op::SocSpecAbility ability) const
@@ -386,6 +387,7 @@ bool PlatformInfo::GetFftsPlusMode() const
 NpuArch PlatformInfo::GetCurNpuArch() const
 {
     CHECK_RET(impl_ != nullptr, NpuArch::DAV_RESV);
+    OP_LOGI("PlatformInfo npuArch: %u", static_cast<uint32_t>(impl_->GetCurNpuArch()));
     return impl_->GetCurNpuArch();
 }
 
