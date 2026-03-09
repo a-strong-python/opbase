@@ -11,6 +11,7 @@
 #ifndef EXTERNAL_OP_COMMON_DATA_TYPE_UTILS_H_
 #define EXTERNAL_OP_COMMON_DATA_TYPE_UTILS_H_
 
+#include <iostream>
 #include "graph/types.h"
 
 namespace opcommon {
@@ -57,6 +58,7 @@ inline bool CanCast(const ge::DataType from, const ge::DataType to)
 
 inline ge::DataType PromoteType(ge::DataType type_a, ge::DataType type_b)
 {
+    std::cout << "PromoteType type_a: " << static_cast<int>(type_a) << ", type_b: " << static_cast<int>(type_b) << std::endl;
     if (type_a < 0 || type_b < 0 || type_a >= ge::DataType::DT_MAX || type_b >= ge::DataType::DT_MAX) {
         return ge::DataType::DT_UNDEFINED;
     }
@@ -118,6 +120,7 @@ inline ge::DataType PromoteType(ge::DataType type_a, ge::DataType type_b)
         /* T2 32*/ {ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud, ud},
         /* c2 33*/ {c4, c2, c2, c2, c2, ud, c2, ud, ud, c2, ud, c8, c2, ud, ud, ud, c4, c8, ud, ud, ud, ud, ud, ud, ud, ud, ud, c4, ud, ud, ud, ud, ud, c2},
     };
+    std::cout << "PromoteType return: " << static_cast<int>(kPromoteTypesLookup[static_cast<int>(type_a)][static_cast<int>(type_b)]) << std::endl;
     // @formatter:on
     return kPromoteTypesLookup[static_cast<int>(type_a)][static_cast<int>(type_b)];
 }
