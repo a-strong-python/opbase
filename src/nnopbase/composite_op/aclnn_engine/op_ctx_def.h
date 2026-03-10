@@ -139,6 +139,7 @@ private:
         while (newSize < size) {
             newSize *= DOUBLE;
         }
+        OP_LOGI("ExtendedTilingBuffer Enlarge, current size: %zu, new size: %zu", size_, newSize);
         void *newAddr = std::malloc(newSize);
         OP_CHECK(newAddr != nullptr, OP_LOGE(ACLNN_ERR_INNER, "failed to malloc size %zu.", newSize),
             return ACLNN_ERR_INNER);
@@ -181,7 +182,7 @@ struct TilingCtxOutput {
 
 constexpr size_t MAX_WORKSPACE_NUM = 64;            // max number of op workspace
 constexpr size_t LAUNCH_ARG_SIZE = 128 * 1024;      // kernel launch arg size before tiling data
-constexpr size_t MAX_TILING_DATA_SIZE = 800 * 1024; // max raw tiling data size
+constexpr size_t MAX_TILING_DATA_SIZE = 20 * 1024; // max raw tiling data size
 
 // MAX_ATTR_STRING_SIZE limit has been removed. String attr capacity is now dynamically managed.
 // The value is kept for reference only.
