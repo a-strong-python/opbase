@@ -257,7 +257,7 @@ aclnnStatus NnopbaseTilingContextBuild(NnopbaseExecutor *executor)
     return OK;
 }
 
-aclnnStatus context->input_size(NnopbaseKernelRunContextExt *contextExt, const uint32_t num)
+aclnnStatus NnopbaseInitContext(NnopbaseKernelRunContextExt *contextExt, const uint32_t num)
 {
     const size_t len = NnopbaseKernelRunContextLen(num);
     NnopbaseKernelRunContext *context = (NnopbaseKernelRunContext *)malloc(len);
