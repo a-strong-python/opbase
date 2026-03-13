@@ -38,7 +38,7 @@ constexpr uint32_t NNOPBASE_MAX_TENSOR_NUM = 50U;
 constexpr int32_t NNOPBASE_MODULE_TYPE_AICORE = 4;
 constexpr int32_t NNOPBASE_MODULE_TYPE_VECTOR_CORE = 7;
 static constexpr size_t NNOPBASE_GERT_SHAPE_MAX_DIMS = 8U;
-std::vector<aclrtLaunchKernelAttr> CreateRtsLaunchCfgAttrs(uint8_t scheMode, uint32_t dynUbufSize, bool is195x)
+std::vector<aclrtLaunchKernelAttr> CreateRtsLaunchCfgAttrs(uint8_t scheMode, uint32_t dynUBufSize, bool is195x)
 {
     std::vector<aclrtLaunchKernelAttr> attrs;
     aclrtLaunchKernelAttr schemModeAttr = {
@@ -60,7 +60,7 @@ std::vector<aclrtLaunchKernelAttr> CreateRtsLaunchCfgAttrs(uint8_t scheMode, uin
     } else {
         aclrtLaunchKernelAttr simtModeAttr = {
             .id = ACL_RT_LAUNCH_KERNEL_ATTR_LOCAL_MEMORY_SIZE,
-            .value = { .localMemorySize = dynUbufSize },
+            .value = { .localMemorySize = dynUBufSize },
         };
         attrs.push_back(simtModeAttr);
     }
@@ -782,16 +782,16 @@ static aclnnStatus NnopbaseExecutorDoTiling(NnopbaseExecutor *executor)
     NNOPBASE_ASSERT_NOTNULL_RETVAL(executor->numBlocks);
     NNOPBASE_ASSERT_NOTNULL_RETVAL(executor->scheMode);
     NNOPBASE_ASSERT_NOTNULL_RETVAL(executor->needAtomic);
-    NNOPBASE_ASSERT_NOTNULL_RETVAL(executor->dynUbufSize);
+    NNOPBASE_ASSERT_NOTNULL_RETVAL(executor->dynUBufSize);
     tilingInfo.tilingKey = *(executor->tilingKey);
     tilingInfo.numBlocks = *(executor->numBlocks);
     tilingInfo.scheMode = *(executor->scheMode);
     tilingInfo.needAtomic = *(executor->needAtomic);
     tilingInfo.aicpuNumBlocks = *(executor->aicpuNumBlocks);
-    tilingInfo.dynUbufSize = *(executor->dynUbufSize);
+    tilingInfo.dynUBufSize = *(executor->dynUBufSize);
     OP_LOGI("Tiling outputs of %s are [tilingKey: %llu, numBlocks: %u, scheMode: %u, needAtomic: %u, aicpuNumBlocks: %u, dynBufSize: %u].",
         executor->opType, tilingInfo.tilingKey, tilingInfo.numBlocks, tilingInfo.scheMode, tilingInfo.needAtomic, tilingInfo.aicpuNumBlocks,
-        tilingInfo.dynUbufSize);
+        tilingInfo.dynUBufSize);
     return OK;
 }
 
@@ -1055,20 +1055,22 @@ static aclnnStatus NnopbaseExecutorLaunchKernel(NnopbaseExecutor *executor, rtSt
 {
     aclrtFuncHandle funcHandle;
     uint8_t scheMode = static_cast<uint8_t>(executor->args->tilingInfo.scheMode);
-    uint32_t dynUbufSize = executor->args->tilingInfo.dynUbufSize;
-    auto attrs = CreateRtsLaunchCfgAttrs(scheMode, dynUbufSize, is195x);
+    uint32_t dynUBufSize = 0;
     if (executor->args->binInfo->isStaticShape) {
-        OP_LOGI("Launch static kernel %s task, numBlocks is %u, scheMode is %u.", executor->opType, numBlocks, scheMode);
+        dynUBufSize = executor->args->binInfo->dynUBufSize;
+        OP_LOGI("Launch static kernel %s task, numBlocks is %u, scheMode is %u, dynUBufSize is %u.",
+            executor->opType, numBlocks, scheMode, dynUBufSize);
         NNOPBASE_ASSERT_RTOK_RETVAL(GetFuncHandleByKernelName(executor->args->binInfo->binHandle,
             executor->args->binInfo->kernelName.c_str(), &funcHandle));
     } else {
+        dynUBufSize = executor->args->tilingInfo.dynUBufSize;
         const uint64_t tilingKey = executor->args->tilingInfo.tilingKey;
-        OP_LOGI("Launch dynamic kernel %s task, tilingKey is %lu, scheMode is %u, numBlocks is %u, stream is %p",
-            executor->opType, tilingKey, scheMode, numBlocks, stream);
+        OP_LOGI("Launch dynamic kernel %s task, tilingKey is %lu, scheMode is %u, numBlocks is %u, stream is %p, dynUBufSize is %u",
+            executor->opType, tilingKey, scheMode, numBlocks, stream, dynUBufSize);
         NNOPBASE_ASSERT_OK_RETVAL(GetFuncHandleByEntry(executor->args->binInfo->binHandle,
             tilingKey, &funcHandle));
     }
-
+    auto attrs = CreateRtsLaunchCfgAttrs(scheMode, dynUBufSize, is195x);
     aclrtLaunchKernelCfg cfg;
     cfg.attrs = attrs.data();
     cfg.numAttrs = attrs.size();

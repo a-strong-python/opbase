@@ -284,7 +284,7 @@ aclnnStatus NnopbaseExecutorInit(NnopbaseExecutor *executor, const NnopbaseOpInf
     executor->numBlocks = nullptr;
     executor->needAtomic = nullptr;
     executor->scheMode = nullptr;
-    executor->dynUbufSize = nullptr;
+    executor->dynUBufSize = nullptr;
     executor->collecter = nullptr;
     executor->workspaces.num = 0U;
     executor->workspaces.length = 0U;

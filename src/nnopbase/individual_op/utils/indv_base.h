@@ -115,7 +115,7 @@ typedef struct {
     bool needAtomic = false;
     uint32_t scheMode = 0U;
     uint32_t aicpuNumBlocks = 0U;
-    uint32_t dynUbufSize = 0U;
+    uint32_t dynUBufSize = 0U;
     std::vector<uint8_t> staticTilingData;
 } NnopbaseTilingInfo;
 

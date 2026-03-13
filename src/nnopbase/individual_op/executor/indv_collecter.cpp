@@ -715,6 +715,7 @@ aclnnStatus NnopbaseCollecterAddBinInfo(const string &key, NnopbaseRegInfo *cons
     binInfo->kernelName = jsonInfo.kernelName;
     binInfo->multiKernelType = jsonInfo.multiKernelType;
     binInfo->loadBinInfoType = jsonInfo.loadBinInfoType;
+    binInfo->dynUBufSize = jsonInfo.dynUBufSize;
     if (binInfo->loadBinInfoType == kStaticBinInfo) {
         binInfo->binLen = jsonInfo.binLen;
         binInfo->bin = jsonInfo.bin;
@@ -1203,6 +1204,7 @@ aclnnStatus NnopbaseUpdateStaticJsonInfo(nlohmann::json &binInfo, NnopbaseJsonIn
         jsonInfo.numBlocks = binDesc["blockDim"].get<uint32_t>();
         jsonInfo.kernelName = binDesc["kernelName"].get<std::string>();
         jsonInfo.workspaceSizeNum = binDesc["workspace"].size();
+        jsonInfo.dynUBufSize = binDesc["localMemorySize"].get<uint32_t>();
         if (binDesc["workspace"].size() <= NNOPBASE_NORM_MAX_WORKSPACE_NUMS) {
             for (size_t i = 0U; i < binDesc["workspace"].size(); i++) {
                 jsonInfo.workspaceSizes[i] = binDesc["workspace"][i].get<size_t>();

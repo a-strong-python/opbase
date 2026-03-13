@@ -186,7 +186,7 @@ static void NnopbaseTilingSetContextOutputStep1(NnopbaseExecutor *const executor
     values[index]->deleter = nullptr;
     index++;
     /* kOutputLocalMemorySize. */
-    executor->dynUbufSize = op::internal::PtrCastTo<uint32_t>(values[index]->data.inplace);
+    executor->dynUBufSize = op::internal::PtrCastTo<uint32_t>(values[index]->data.inplace);
     values[index]->deleter = nullptr;
     index++;
     executor->aicpuNumBlocks = op::internal::PtrCastTo<uint32_t>(values[index]->data.inplace);
@@ -246,7 +246,7 @@ aclnnStatus NnopbaseTilingContextBuild(NnopbaseExecutor *executor)
     *(executor->scheMode) = 0U;
     *(executor->needAtomic) = false;
     *(executor->aicpuNumBlocks) = 0U;
-    *(executor->dynUbufSize) = 0U;
+    *(executor->dynUBufSize) = 0U;
     NnopbaseTilingSetContextOutputStep2(executor);
     NnopbaseTilingBuildOpInputs(executor);
     NnopbaseTilingBuildOpOutputs(executor);

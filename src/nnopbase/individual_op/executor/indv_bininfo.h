@@ -134,6 +134,7 @@ typedef struct {
     uint32_t binLen = 0U;
     NnopbaseDfxInfo dfxInfo;
     size_t debugBufSize = 0U;
+    uint32_t dynUBufSize = 0U;
     NnopbaseTaskRation taskRation = kRationEnd;
     ExtraKernelDesc extraKernelDesc;
 } NnopbaseJsonInfo;
@@ -204,6 +205,7 @@ typedef struct {
     std::unordered_map<uint64_t, MixRationParam> tilingKeyInfo;
     NnopbaseDfxInfo dfxInfo;
     size_t debugBufSize = 0U;
+    uint32_t dynUBufSize = 0U;
     uint32_t opParaSize = 0U;
     bool oomFlag = false;
     NnopbaseTaskRation taskRation = kRationEnd;

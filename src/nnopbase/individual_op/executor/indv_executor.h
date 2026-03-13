@@ -94,7 +94,7 @@ typedef struct {
     uint32_t *numBlocks;
     bool *needAtomic;
     uint32_t *scheMode;
-    uint32_t *dynUbufSize;
+    uint32_t *dynUBufSize;
     uint32_t *aicpuNumBlocks;
     NnopbaseExecutorArgs *args;
     NnopbaseExecutorArgs ownArgs;
