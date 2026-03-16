@@ -217,12 +217,27 @@ RtsArg::RtsArg(bool hasFftsAddr, const LaunchArgInfo &argInfo, size_t hostDataCa
     }
     rtArg_.args = PtrShift(argInfo.GetTilingData(), -static_cast<int64_t>((argNum_) * sizeof(void *)));
     hostAddr_ = static_cast<void **>(rtArg_.args);
+    // Save the base address before Seek, which might trigger Enlarge
+    void *oldBase = GetExtendedTilingBuffer()->BaseAddr();
     size_t alignLen = AlignSize(argInfo.GetTilingDataLen(), HOST_VALUE_ALIGNMENT);
     OP_CHECK(GetExtendedTilingBuffer()->Seek(alignLen) == ACLNN_SUCCESS,
         OP_LOGE(ACLNN_ERR_INNER, "failed to seek buffer, len %zu.", alignLen),
         ;);
+    // Check if buffer was enlarged (base address changed)
+    void *newBase = GetExtendedTilingBuffer()->BaseAddr();
+    if (oldBase != newBase) {
+        // Update rtArg_.args and hostAddr_ based on new base address
+        // The offset of rtArg_.args from buffer base is: sizeof(TilingData) + LAUNCH_ARG_SIZE - argNum_ * sizeof(void*)
+        off_t argsOffset = static_cast<off_t>(sizeof(TilingData) + LAUNCH_ARG_SIZE - argNum_ * sizeof(void *));
+        rtArg_.args = static_cast<void *>(static_cast<uint8_t *>(newBase) + argsOffset);
+        hostAddr_ = static_cast<void **>(rtArg_.args);
+        OP_LOGI("RtsArg updated pointers after buffer enlargement, oldBase %p, newBase %p, argsOffset %ld",
+                oldBase, newBase, argsOffset);
+    }
+    // Calculate current tiling data pointer from buffer base (don't use argInfo.GetTilingData() which may be stale)
+    void *currentTilingData = static_cast<uint8_t *>(newBase) + sizeof(TilingData) + LAUNCH_ARG_SIZE;
     if (alignLen > argInfo.GetTilingDataLen()) {
-        OP_CHECK((memset_s(PtrShift(argInfo.GetTilingData(), argInfo.GetTilingDataLen()),
+        OP_CHECK((memset_s(PtrShift(currentTilingData, argInfo.GetTilingDataLen()),
             alignLen - argInfo.GetTilingDataLen(), 0, alignLen - argInfo.GetTilingDataLen()) == EOK),
             OP_LOGW("Failed to memset."),
             ;);
@@ -378,7 +393,13 @@ aclnnStatus RtsArg::AppendHostArg(void *hostData, size_t hostDataSize)
 
     size_t alignLen = AlignSize(hostDataSize, HOST_VALUE_ALIGNMENT);
 
-    // Record data start position before writing to avoid unsigned integer wraparound
+    // Save buffer base and offsets before any operation that might trigger Enlarge
+    void *oldBase = GetExtendedTilingBuffer()->BaseAddr();
+    off_t dataStartOffset = GetExtendedTilingBuffer()->GetOffset();
+    off_t argsOffset = static_cast<off_t>(sizeof(TilingData) + LAUNCH_ARG_SIZE - argNum_ * sizeof(void *));
+    off_t hostAddrOffset = PtrOffset(GetExtendedTilingBuffer()->BaseAddr(), hostAddr_);
+
+    // Record data start position using offset (will be recalculated if buffer enlarges)
     void *dataStart = GetExtendedTilingBuffer()->Data();
 
     if (!isEmptyData) {
@@ -397,6 +418,15 @@ aclnnStatus RtsArg::AppendHostArg(void *hostData, size_t hostDataSize)
         CHECK_RET_CODE(GetExtendedTilingBuffer()->Seek(hostDataSize), "failed to seek buffer, len %zu.", hostDataSize);
     }
 
+    // Check if buffer was enlarged and update pointers if needed
+    void *newBase = GetExtendedTilingBuffer()->BaseAddr();
+    if (oldBase != newBase) {
+        rtArg_.args = static_cast<void *>(static_cast<uint8_t *>(newBase) + argsOffset);
+        hostAddr_ = reinterpret_cast<void **>(static_cast<uint8_t *>(newBase) + hostAddrOffset);
+        dataStart = static_cast<uint8_t *>(newBase) + dataStartOffset;
+        OP_LOGI("AppendHostArg updated pointers after buffer enlargement, oldBase %p, newBase %p", oldBase, newBase);
+    }
+
     placeHolderInfo_.emplace_back(aclrtPlaceHolderInfo{
         static_cast<decltype(rtArg_.placeHolderInfoPtr->addrOffset)>(PtrOffset(rtArg_.args, hostAddr_)),
         static_cast<decltype(rtArg_.placeHolderInfoPtr->dataOffset)>(PtrOffset(rtArg_.args, dataStart)) });
@@ -413,16 +443,44 @@ aclnnStatus RtsArg::AppendDevicePtrArg(const aclTensorList *tensors, size_t data
     size_t hostDataSize = dataSize + tensors->Size() * PTR_SIZE;
     size_t alignSize = AlignSize(hostDataSize, HOST_VALUE_ALIGNMENT);
 
-    // Record data start position before writing to avoid unsigned integer wraparound
+    // Save buffer base and offsets before any operation that might trigger Enlarge
+    void *oldBase = GetExtendedTilingBuffer()->BaseAddr();
+    off_t argsOffset = static_cast<off_t>(sizeof(TilingData) + LAUNCH_ARG_SIZE - argNum_ * sizeof(void *));
+    off_t hostAddrOffset = PtrOffset(static_cast<void *>(static_cast<uint8_t *>(oldBase) + argsOffset), hostAddr_);
+    off_t dataStartOffset = GetExtendedTilingBuffer()->GetOffset();
+
     void *dataStart = GetExtendedTilingBuffer()->Data();
 
     int64_t *dataPtr = PtrCastTo<int64_t>(dataStart);
     OP_CHECK(GetExtendedTilingBuffer()->Seek(dataSize) == ACLNN_SUCCESS,
         OP_LOGE(ACLNN_ERR_INNER, "failed to seek buffer, len %zu.", dataSize), return ACLNN_ERR_INNER);
+
+    // Check if buffer was enlarged and update pointers if needed
+    void *newBase = GetExtendedTilingBuffer()->BaseAddr();
+    if (oldBase != newBase) {
+        rtArg_.args = static_cast<void *>(static_cast<uint8_t *>(newBase) + argsOffset);
+        hostAddr_ = reinterpret_cast<void **>(static_cast<uint8_t *>(newBase) + hostAddrOffset);
+        dataStart = static_cast<uint8_t *>(newBase) + dataStartOffset;
+        dataPtr = PtrCastTo<int64_t>(dataStart);
+        OP_LOGI("AppendDevicePtrArg updated pointers after 1st seek, oldBase %p, newBase %p", oldBase, newBase);
+        oldBase = newBase;
+    }
+
     int64_t *devicePtr = reinterpret_cast<int64_t *>(GetExtendedTilingBuffer()->Data());
     OP_CHECK(GetExtendedTilingBuffer()->Seek(tensors->Size() * PTR_SIZE) == ACLNN_SUCCESS,
         OP_LOGE(ACLNN_ERR_INNER, "failed to seek buffer, len %zu.", tensors->Size() * PTR_SIZE),
         return ACLNN_ERR_INNER);
+
+    // Check again if buffer was enlarged
+    newBase = GetExtendedTilingBuffer()->BaseAddr();
+    if (oldBase != newBase) {
+        rtArg_.args = static_cast<void *>(static_cast<uint8_t *>(newBase) + argsOffset);
+        hostAddr_ = reinterpret_cast<void **>(static_cast<uint8_t *>(newBase) + hostAddrOffset);
+        dataStart = static_cast<uint8_t *>(newBase) + dataStartOffset;
+        dataPtr = PtrCastTo<int64_t>(dataStart);
+        devicePtr = reinterpret_cast<int64_t *>(static_cast<uint8_t *>(newBase) + GetExtendedTilingBuffer()->GetOffset() - tensors->Size() * PTR_SIZE);
+        OP_LOGI("AppendDevicePtrArg updated pointers after 2nd seek, oldBase %p, newBase %p", oldBase, newBase);
+    }
     *dataPtr++ = dataSize;
     for (size_t i = 0; i < tensors->Size(); i++) {
         if ((*tensors)[i] == nullptr) {
@@ -455,6 +513,9 @@ aclnnStatus RtsArg::AppendDevicePtrArg(const aclTensorList *tensors, size_t data
     hostAddr_++;
     OP_CHECK(GetExtendedTilingBuffer()->Seek(alignSize - hostDataSize) == ACLNN_SUCCESS,
         OP_LOGE(ACLNN_ERR_INNER, "failed to seek buffer, len %zu.", alignSize - hostDataSize), return ACLNN_ERR_INNER);
+    // Note: We don't need to update pointers after this final Seek because:
+    // 1. dataStart was already used above for placeHolderInfo_
+    // 2. No more writes to the buffer occur after this point in this function
     return ACLNN_SUCCESS;
 }
 
@@ -463,7 +524,10 @@ aclnnStatus RtsArg::FinalizeArg()
     if (rtArg_.hasTiling != 0) {
         // append tiling addr
         rtArg_.tilingAddrOffset = static_cast<uint32_t>(PtrOffset(rtArg_.args, hostAddr_));
-        rtArg_.tilingDataOffset = static_cast<uint32_t>(PtrOffset(rtArg_.args, argInfo_.GetTilingData()));
+        // Calculate current tiling data pointer from buffer base (don't use argInfo_.GetTilingData() which may be stale)
+        void *currentTilingData = static_cast<uint8_t *>(GetExtendedTilingBuffer()->BaseAddr()) +
+                                  sizeof(TilingData) + LAUNCH_ARG_SIZE;
+        rtArg_.tilingDataOffset = static_cast<uint32_t>(PtrOffset(rtArg_.args, currentTilingData));
         placeHolderInfo_.emplace_back(aclrtPlaceHolderInfo{ rtArg_.tilingAddrOffset, rtArg_.tilingDataOffset });
         hostAddr_++;
     } else {
