@@ -102,6 +102,11 @@ void* NnopbaseGetExecutor(void *space, const NnopbaseChar *opType, NnopbaseChar 
     }
 
     const std::lock_guard<std::mutex> lock(executorSpace->spaceMtx);
+    OP_LOGI("==========%s==============\n", opType);
+    for(uint32_t i = 0; i < inputNum; ++i) {
+        OP_LOGI("%s ", inputsDesc[i]);
+    }
+    OP_LOGI("\n");
     // 同一个opType可以对应多个executor
     for (auto executor : executorSpace->executors) {
         if ((executor != nullptr) && (!executor->isWork)) {
