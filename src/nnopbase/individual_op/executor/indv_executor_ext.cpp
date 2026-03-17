@@ -1147,6 +1147,7 @@ aclnnStatus NnopbaseExecutorGenStaticKey(NnopbaseExecutor *executor)
 
     NnopbaseUChar *verKey = nullptr;
     if (len > executor->binInfoKey.bufLen) {
+        OP_LOGW("DEBUG PJH1 %s executor->binInfoKey.bufLen %u", executor->regInfo->key.opType.c_str(), executor->binInfoKey.bufLen);
         executor->binInfoKey.verbose = std::vector<NnopbaseUChar>(len + NNOPBASE_REPLAY_VERKEY_EXT_BUF_LEN, '\0');
         verKey = &(executor->binInfoKey.verbose[0U]);
         executor->binInfoKey.bufLen = static_cast<uint32_t>(len) + NNOPBASE_REPLAY_VERKEY_EXT_BUF_LEN;
@@ -1156,8 +1157,13 @@ aclnnStatus NnopbaseExecutorGenStaticKey(NnopbaseExecutor *executor)
         verKey = NnopbaseAppend8Byte(verKey, static_cast<uint64_t>(g_nnopbaseSysCfgParams.deterministic));
         verKey = NnopbaseAppend8Byte(verKey, static_cast<uint64_t>(g_nnopbaseSysCfgParams.precision));
     } else {
-        verKey = &(executor->binInfoKey.verbose[0U]) + executor->regInfo->key.opType.size() +
-            NNOPBASE_OP_VERB_HEAD_LEN * sizeof(uint64_t);
+        OP_LOGW("DEBUG PJH2 %s executor->binInfoKey.bufLen %u", executor->regInfo->key.opType.c_str(), executor->binInfoKey.bufLen);
+        verKey = &(executor->binInfoKey.verbose[0U]);
+        verKey = NnopbaseAppendBinary(
+            verKey, static_cast<size_t>(executor->binInfoKey.bufLen),
+            &(executor->regInfo->key.opType[0U]), executor->regInfo->key.opType.size());
+        verKey = NnopbaseAppend8Byte(verKey, static_cast<uint64_t>(g_nnopbaseSysCfgParams.deterministic));
+        verKey = NnopbaseAppend8Byte(verKey, static_cast<uint64_t>(g_nnopbaseSysCfgParams.precision));
     }
     OP_LOGI("Op %s HighPrecision value is %d, Deterministic value is %d", executor->opType,
             g_nnopbaseSysCfgParams.precision, g_nnopbaseSysCfgParams.deterministic);
