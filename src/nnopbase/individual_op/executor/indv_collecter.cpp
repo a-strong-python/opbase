@@ -813,6 +813,7 @@ aclnnStatus UpdateStaticJsonExtraInfo(NnopbaseJsonInfo &jsonInfo)
     // 静态算子的json配置读取失败不影响算子的动态执行
     UpdateRunInfoForStaticJson(kernelDesc, staticKernelJsonConfig);
     UpdatePlatformInfoForStaticJson(kernelDesc, staticKernelJsonConfig);
+    jsonInfo.dynUBufSize = staticKernelJsonConfig["localMemorySize"].get<uint32_t>();
     return OK;
 }
 
@@ -1204,7 +1205,6 @@ aclnnStatus NnopbaseUpdateStaticJsonInfo(nlohmann::json &binInfo, NnopbaseJsonIn
         jsonInfo.numBlocks = binDesc["blockDim"].get<uint32_t>();
         jsonInfo.kernelName = binDesc["kernelName"].get<std::string>();
         jsonInfo.workspaceSizeNum = binDesc["workspace"].size();
-        jsonInfo.dynUBufSize = binDesc["localMemorySize"].get<uint32_t>();
         if (binDesc["workspace"].size() <= NNOPBASE_NORM_MAX_WORKSPACE_NUMS) {
             for (size_t i = 0U; i < binDesc["workspace"].size(); i++) {
                 jsonInfo.workspaceSizes[i] = binDesc["workspace"][i].get<size_t>();
