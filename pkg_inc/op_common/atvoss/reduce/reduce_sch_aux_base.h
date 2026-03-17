@@ -689,7 +689,7 @@ public:
         newView.axis[0].repeat = outLen;
         newView.axis[1].repeat = outRepeat;
         if constexpr (Pattern::TailA) {
-            newView.axis[1].srcStride = Ops::Base::CeilAlign(outLen, UB_BLOCK / sizeof(InDType));
+            newView.axis[1].srcStride = Ops::Base::CeilAlign(outLen, UB_BLOCK / MIN_DTYPE_BYTES);
         } else {
             newView.axis[1].srcStride = outLen;
         }
