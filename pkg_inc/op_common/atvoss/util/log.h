@@ -17,7 +17,7 @@
 namespace Ops{
 namespace Base {
 #define DO_JOIN_SYMBOL(symbol1, symbol2) symbol1##symbol2
-#define JOIN_SYMBOL(symbol1, symbol2) Ops::Base::DO_JOIN_SYMBOL(symbol1, symbol2)
+#define JOIN_SYMBOL(symbol1, symbol2) DO_JOIN_SYMBOL(symbol1, symbol2)
 
 #ifdef __COUNTER__
 #define UNIQUE_ID __COUNTER__
@@ -25,7 +25,7 @@ namespace Base {
 #define UNIQUE_ID __LINE__
 #endif
 
-#define UNIQUE_NAME(prefix) Ops::Base::JOIN_SYMBOL(prefix, UNIQUE_ID)
+#define UNIQUE_NAME(prefix) JOIN_SYMBOL(prefix, UNIQUE_ID)
 
 #if defined __CCE_KT_TEST__ || defined __ATP_UT__
 #ifdef __CCE_KT_TEST__
@@ -103,7 +103,7 @@ struct Print2 {
 
 #else  // __CCE_KT_TEST__
 #ifdef __ATP_UT__
-#define RUN_LOG(...)   Ops::Base::RUN_LOG_ONE_BLOCK(__VA_ARGS__)
+#define RUN_LOG(...)   RUN_LOG_ONE_BLOCK(__VA_ARGS__)
 #else  // __ATP_UT__
 // 实际编译Kernel时不打印
 #define RUN_LOG(...)
