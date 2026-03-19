@@ -258,6 +258,7 @@ void RtsArg::ReportExceptionDumpInfo() const
     if (exceptionDumpAddr_ == nullptr) {
         return;
     }
+
     rtArgsSizeInfo sizeInfo;
     sizeInfo.infoAddr = exceptionDumpAddr_;
     sizeInfo.atomicIndex = exceptionDumpIndex_;
