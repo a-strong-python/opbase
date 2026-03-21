@@ -855,6 +855,7 @@ void PrepareDumpTensor(std::vector<Adx::TensorInfoV2> &dumpTensors,
             info.originShape.push_back(originShape.GetDim(jj));
         }
         dumpTensors.push_back(info);
+        OP_LOGI("index: %zu, info.tensorAddr: %p, %s", i, info.tensorAddr, aclTensors[i]->ToString().GetString());
     }
 }
 
@@ -934,6 +935,7 @@ void PrepareL2DumpTensor(std::vector<Adx::TensorInfoV2> &dumpTensors,
             info.originShape.push_back(originShape.GetDim(jj));
         }
         dumpTensors.push_back(info);
+        OP_LOGI("index: %zu, info.tensorAddr: %p, %s", i, info.tensorAddr, aclTensors[i]->ToString().GetString());
     }
 }
 
