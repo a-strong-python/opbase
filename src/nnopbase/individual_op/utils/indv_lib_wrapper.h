@@ -18,6 +18,7 @@
 #include "mmpa/mmpa_api.h"
 #include "hccl/base.h"
 #include "aclnn/acl_meta.h"
+#include "acl/acl_rt.h"
 #include "utils/indv_debug_assert.h"
 
 namespace nnopbase {
