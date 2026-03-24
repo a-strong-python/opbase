@@ -669,14 +669,11 @@ aclnnStatus NnopbaseKernelRegister(NnopbaseExecutor *executor, NnopbaseBinInfo *
     } else {
         NNOPBASE_ASSERT_OK_RETVAL(NnopbaseAclrtBinaryLoad(executor->collecter->useCoreTypeMagic, binInfo));
     }
-
-    auto &registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-    NNOPBASE_ASSERT_NOTNULL_RETVAL(registry);
-    auto opImpl = registry->GetOpImpl(executor->opType);
-    if (opImpl != nullptr && opImpl->exception_func != nullptr) {
+    auto setCallbackFunc = nnopbase::NnopbaseSoLoader::GetInstance().GetRtsRegisterExceptionCallbackFunc();
+    if (setCallbackFunc != nullptr) {
         OP_LOGI("Start to register customized exception dump parse function for op: %s.", executor->opType);
-        NNOPBASE_ASSERT_OK_RETVAL(aclrtBinarySetExceptionCallback(binInfo->binHandle,
-            reinterpret_cast<aclrtOpExceptionCallback>(opImpl->exception_func), nullptr));
+        NNOPBASE_ASSERT_OK_RETVAL(setCallbackFunc(binInfo->binHandle,
+            nullptr, nullptr));
         OP_LOGI("Register customized exception dump parse function for op: %s successfully.", executor->opType);
     }
     if (binInfo->initValues.size() > 0U) {
