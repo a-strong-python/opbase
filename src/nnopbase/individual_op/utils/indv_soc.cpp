@@ -106,6 +106,18 @@ uint32_t *IndvSoc::GetNonFiniteCheckSocSupportList(uint32_t &socSupportListLen) 
     return socSupportList;
 }
 
+uint32_t IndvSoc::GetSocEnum()
+{
+    // 先调用内部getSoc,保证初始化
+    const auto curSocVersion = this->GetCurSocVersion();
+    auto socMap = GetSocTypeMap();
+    auto iter = socMap.find(curSocVersion);
+    if (iter != socMap.end()) {
+        return iter->second;
+    }
+    return SOC_VERSION_INVALID;
+}
+
 void IndvSoc::Reset(void)
 {
     isInit = false;

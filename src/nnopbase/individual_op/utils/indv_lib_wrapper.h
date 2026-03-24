@@ -18,6 +18,7 @@
 #include "mmpa/mmpa_api.h"
 #include "hccl/base.h"
 #include "aclnn/acl_meta.h"
+#include "acl/acl_rt.h"
 #include "utils/indv_debug_assert.h"
 
 namespace nnopbase {
@@ -432,8 +433,38 @@ public:
         for (const auto& pair : loadedLibraries) {
             mmDlclose(pair.second);
         }
+        mmDlclose(rtsLibHandle);
+        rtsRegisterExceptionCallbackHandle = nullptr;
         loadedLibraries.clear();
         functions_.clear();
+    }
+    using aclrtOpExceptionCallback = void (*)(aclrtExceptionInfo *, void *);
+    using NnopbaseRegisterExceptionCallbackFunc = aclError (*)(void*, aclrtOpExceptionCallback, void*);
+    NnopbaseRegisterExceptionCallbackFunc GetRtsRegisterExceptionCallbackFunc() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (checkedExceptionCallback) { return rtsRegisterExceptionCallbackHandle; }
+        std::string rtsLibraryPath;
+        if (!rtsLibHandle) {
+            const char *ascendHomePath = nullptr;
+            MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, ascendHomePath);
+            if (ascendHomePath == nullptr) {return nullptr;};
+            std::string modelPath = ascendHomePath;
+            rtsLibraryPath = modelPath + "/lib64/libacl_rt.so";
+        }
+        rtsLibHandle = mmDlopen(rtsLibraryPath.c_str(), RTLD_LAZY);
+        if (!rtsLibHandle) {
+            OP_LOGW("Open %s failed, dlopen error:%s.", rtsLibraryPath.c_str(), mmDlerror());
+            checkedExceptionCallback = true;
+            return nullptr;
+        }
+        rtsRegisterExceptionCallbackHandle = reinterpret_cast<NnopbaseRegisterExceptionCallbackFunc>(mmDlsym(rtsLibHandle, "aclrtBinarySetExceptionCallback"));
+        if (rtsRegisterExceptionCallbackHandle) {
+            OP_LOGI("Get aclrtBinarySetExceptionCallback successfully.");
+        } else {
+            OP_LOGW("Get aclrtBinarySetExceptionCallback failed.");
+        }
+        checkedExceptionCallback = true;
+        return rtsRegisterExceptionCallbackHandle;
     }
 
 private:
@@ -444,6 +475,10 @@ private:
     }
     std::unordered_map<std::string, std::unordered_map<std::string, void*>> functions_;
     std::unordered_map<std::string, void*> loadedLibraries;
+
+    void * rtsLibHandle;
+    NnopbaseRegisterExceptionCallbackFunc rtsRegisterExceptionCallbackHandle = nullptr;
+    bool checkedExceptionCallback = false;
     std::mutex mutex_;
 };
 } // nnopbase

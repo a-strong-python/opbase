@@ -669,14 +669,15 @@ aclnnStatus NnopbaseKernelRegister(NnopbaseExecutor *executor, NnopbaseBinInfo *
     } else {
         NNOPBASE_ASSERT_OK_RETVAL(NnopbaseAclrtBinaryLoad(executor->collecter->useCoreTypeMagic, binInfo));
     }
-
-    auto &registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-    NNOPBASE_ASSERT_NOTNULL_RETVAL(registry);
-    auto opImpl = registry->GetOpImpl(executor->opType);
-    if (opImpl != nullptr && opImpl->exception_func != nullptr) {
+    auto setCallbackFunc = nnopbase::NnopbaseSoLoader::GetInstance().GetRtsRegisterExceptionCallbackFunc();
+    if (setCallbackFunc != nullptr &&  executor->opType == "Moexxx") {
+        // 1. 先写一个自定义异常回调函数类型为aclrtOpExceptionCallback
+        // 2. 把setCallbackFunc的第二个参数用自定义回调函数替换掉
+        // 3. 观察是否执行成功；
+        // PS: 只能单算子跑！其他算子没有注册会挂， 可以在673行后面加 executor->opType == "Moexxx"来做隔离，根据算子来
         OP_LOGI("Start to register customized exception dump parse function for op: %s.", executor->opType);
-        NNOPBASE_ASSERT_OK_RETVAL(aclrtBinarySetExceptionCallback(binInfo->binHandle,
-            reinterpret_cast<aclrtOpExceptionCallback>(opImpl->exception_func), nullptr));
+        NNOPBASE_ASSERT_OK_RETVAL(setCallbackFunc(binInfo->binHandle,
+            nullptr, nullptr));
         OP_LOGI("Register customized exception dump parse function for op: %s successfully.", executor->opType);
     }
     if (binInfo->initValues.size() > 0U) {

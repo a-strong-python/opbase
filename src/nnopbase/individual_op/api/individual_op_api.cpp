@@ -680,6 +680,11 @@ void NnopbaseAddOpTypeId(void *executor, const uint32_t opTypeId)
     NnopbaseExecutorAddOpTypeId((NnopbaseExecutor *)executor, opTypeId);
 }
 
+uint32_t NnopbaseGetSocEnum()
+{
+    return nnopbase::IndvSoc::GetInstance().GetSocEnum();
+}
+
 aclnnStatus NnopbaseGetUnContiguousTensors(void *executor, const aclTensorList **inTensors)
 {
     NNOPBASE_ASSERT_NOTNULL_RETVAL(executor);
