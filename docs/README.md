@@ -3,6 +3,8 @@
 
 - <a name="zh-cn_topic_0000002114052989_zh-cn_topic_0000001917744184_li1543255153717"></a>**Level0层接口**
 
+
+
   简称L0接口，表示调用单Kernel的Host侧API，提供了细颗粒API（单Kernel下发）和算子API开发的基础结构体（如Tensor定义等）和公共基础能力（如workspace复用、引擎调度等），上层应用或者L2接口可通过L0接口的快速组装实现高性能计算。
 
   L0接口返回值类型是Tensor的类型结构，如aclTensor\*、std::tuple\<aclTensor\*, aclTensor\*\>、aclTensorList\*，最后一个参数固定为aclOpExecutor \*executor，类型与名称均不可变，示例如下：
