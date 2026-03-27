@@ -1359,7 +1359,9 @@ aclnnStatus NnopbaseCollecterWork(NnopbaseBinCollecter *const collecter)
     NnopbaseGetBasePath(collecter, basePath);
     if (basePath.size() > 0) {
         (void)(NnopbaseLoadTilingSo(basePath));
+        OP_LOGI("NnopbaseLoadTingSo finish.");
     }
+    OP_LOGI("before NnopbaseIsExceptionDumpEnable.");
     if (NnopbaseIsExceptionDumpEnable() || g_nnopbaseSysCfgParams.enableDebugKernel) {
         (void)NnopbaseCollecterGetDebugKernelPathAndReadConfig(collecter);
     }

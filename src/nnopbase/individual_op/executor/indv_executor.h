@@ -333,7 +333,9 @@ void NnopbaseSaveUnContiguousTensors(NnopbaseTensors *dstTensors, NnopbaseTensor
 aclnnStatus NnopbaseKernelRegister(NnopbaseExecutor *executor, NnopbaseBinInfo *binInfo);
 inline bool NnopbaseIsExceptionDumpEnable()
 {
+    OP_LOGI("Enter NnopbaseIsExceptionDumpEnable.");
     static const bool ret = Adx::AdumpGetDumpSwitch(Adx::DumpType::EXCEPTION);
+    OP_LOGI("after AdumpGetDumpSwitch.");
     OP_LOGI("Get exception dump = %d", ret);
     return ret;
 }
