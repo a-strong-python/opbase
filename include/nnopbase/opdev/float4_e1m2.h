@@ -22,17 +22,14 @@
 namespace op {
 
 /**
- * @brief FP4 E1M2 floating-point format (extension format)
+ * @brief FP4 E1M2 floating-point format
  *
  * Format: 1 sign bit, 1 exponent bit, 2 mantissa bits
  *         +---+--+---+
  *         | S |E |MM |
  *         +---+--+---+
  *
- * Note: This is an extension format, NOT part of OCP MX v1.0 specification.
- * OCP MX v1.0 only defines E2M1 as the FP4 format (MXFP4).
- *
- * This format follows the same general principles as OCP MX formats:
+ * Properties:
  * - Bias: 1
  * - Max normal value: 1.75 (0x7 = 0 1 11, exp=1, man=3 -> 2^0 * 1.75)
  * - Min normal value: -1.75 (0xF = 1 1 11, exp=1, man=3 -> -2^0 * 1.75)
@@ -50,7 +47,7 @@ struct Float4E1M2 {
 
     uint8_t value;
 
-    // Constants for E1M2 format (OCP MX MXFP4)
+    // Constants for E1M2 format
     // Bit layout: bit3=sign, bit2=exp, bits1-0=man
     static constexpr int EXP_BITS = 1;
     static constexpr int MAN_BITS = 2;
@@ -72,13 +69,6 @@ struct Float4E1M2 {
         value = FloatToFloat4E1M2(v).value;
     }
 
-    template<typename T>
-    Float4E1M2 &operator=(T other)
-    {
-        value = FloatToFloat4E1M2(static_cast<float>(other)).value;
-        return *this;
-    }
-
     operator float() const
     {
         return Float4E1M2ToFloat(*this);
@@ -87,24 +77,6 @@ struct Float4E1M2 {
     operator double() const
     {
         return static_cast<double>(Float4E1M2ToFloat(*this));
-    }
-
-    Float4E1M2 &operator=(const double &dVal)
-    {
-        value = FloatToFloat4E1M2(static_cast<float>(dVal)).value;
-        return *this;
-    }
-
-    // Conversion to fp16_t
-    operator fp16_t() const
-    {
-        return fp16_t(Float4E1M2ToFloat(*this));
-    }
-
-    // Conversion to bfloat16
-    operator bfloat16() const
-    {
-        return bfloat16(static_cast<float>(*this));
     }
 
     static constexpr Float4E1M2 Epsilon()
@@ -121,7 +93,7 @@ struct Float4E1M2 {
 
     static constexpr Float4E1M2 Lowest()
     {
-        // OCP MX E1M2 has no NaN, all bit patterns are valid
+        // E1M2 has no NaN, all bit patterns are valid
         // 1 1 11 = sign=1, exp=1, man=3 -> -2^0 * 1.75 = -1.75
         return Float4E1M2(0x0F, FromBits());  // 1 1 11 = -1.75
     }
@@ -139,7 +111,7 @@ struct Float4E1M2 {
 
     bool IsNaN() const
     {
-        // OCP MX E1M2 has no NaN representation
+        // E1M2 has no NaN representation
         // All bit patterns represent valid numbers
         return false;
     }
@@ -162,7 +134,7 @@ private:
             return (fp4.value & SIGN_MASK) ? -0.0f : 0.0f;
         }
 
-        // OCP MX E1M2 has no NaN, all bit patterns are valid numbers
+        // E1M2 has no NaN, all bit patterns are valid numbers
 
         uint32_t sign = (fp4.value & SIGN_MASK) >> 3;
         uint32_t exp = (fp4.value & EXP_MASK) >> MAN_BITS;
@@ -177,7 +149,7 @@ private:
 
         if (exp == 0) {
             // Denormalized number
-            // OCP MX E1M2: value = 2^(1-bias) * (man/4) = 2^0 * (man/4) = man/4
+            // E1M2: value = 2^(1-bias) * (man/4) = 2^0 * (man/4) = man/4
             if (man != 0) {
                 // Denorm values: 0.25, 0.5, 0.75 for man=1,2,3
                 // Find leading 1 position for normalization
@@ -207,7 +179,7 @@ private:
 
     static Float4E1M2 FloatToFloat4E1M2(float f)
     {
-        // OCP MX E1M2 has no NaN, clamp NaN to positive max value (1.75)
+        // E1M2 has no NaN, clamp NaN to positive max value (1.75)
         // NaN has no meaningful sign, so always clamp to +1.75
         if (std::isnan(f)) {
             // 0x07 = 0 11 1 = 2^1 * 1.75 = 1.75
@@ -273,7 +245,7 @@ private:
             fp4Exp = 0;
         } else if (fp4Exp >= static_cast<int32_t>(MAX_EXP + 1)) {
             // Overflow - for E1M2, max exp is 1
-            // OCP MX E1M2 has no NaN, clamp to max value (preserving sign)
+            // E1M2 has no NaN, clamp to max value (preserving sign)
             // 0x07 = +1.75, 0x0F = -1.75
             return Float4E1M2(static_cast<uint8_t>((sign << 3) | 0x07), FromBits());
         }
@@ -478,7 +450,7 @@ template<>
 class numeric_limits<op::Float4E1M2> {
 public:
     static constexpr bool has_infinity = false;
-    static constexpr bool has_quiet_NaN = false;  // OCP MX E1M2 has no NaN
+    static constexpr bool has_quiet_NaN = false;  // E1M2 has no NaN
     static constexpr bool has_signaling_NaN = false;
     static constexpr bool is_bounded = true;
     static constexpr bool is_exact = false;
@@ -526,7 +498,7 @@ public:
     }
     static constexpr op::Float4E1M2 quiet_NaN()
     {
-        // OCP MX E1M2 has no NaN, return zero as fallback
+        // E1M2 has no NaN, return zero as fallback
         return op::Float4E1M2(0x00, op::Float4E1M2::FromBits());
     }
     static constexpr op::Float4E1M2 signaling_NaN()

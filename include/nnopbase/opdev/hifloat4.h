@@ -75,42 +75,17 @@ struct HiFloat4 {
 
     HiFloat4(float v)
     {
-        value = float_to_hifloat4(v).value;
-    }
-
-    template<typename T>
-    HiFloat4 &operator=(T other)
-    {
-        value = float_to_hifloat4(static_cast<float>(other)).value;
-        return *this;
+        value = FloatToHiFloat4(v).value;
     }
 
     operator float() const
     {
-        return hifloat4_to_float(*this);
+        return HiFloat4ToFloat(*this);
     }
 
     operator double() const
     {
-        return static_cast<double>(hifloat4_to_float(*this));
-    }
-
-    HiFloat4 &operator=(const double &dVal)
-    {
-        value = float_to_hifloat4(static_cast<float>(dVal)).value;
-        return *this;
-    }
-
-    // Conversion to fp16_t
-    operator fp16_t() const
-    {
-        return fp16_t(hifloat4_to_float(*this));
-    }
-
-    // Conversion to bfloat16
-    operator bfloat16() const
-    {
-        return bfloat16(static_cast<float>(*this));
+        return static_cast<double>(HiFloat4ToFloat(*this));
     }
 
     static constexpr HiFloat4 Epsilon()
@@ -161,7 +136,7 @@ private:
         float f;
     };
 
-    static float hifloat4_to_float(HiFloat4 fp4)
+    static float HiFloat4ToFloat(HiFloat4 fp4)
     {
         if (fp4.IsZero()) {
             return (fp4.value & SIGN_MASK) ? -0.0f : 0.0f;
@@ -208,7 +183,7 @@ private:
         return result.f;
     }
 
-    static HiFloat4 float_to_hifloat4(float f)
+    static HiFloat4 FloatToHiFloat4(float f)
     {
         // HiFloat4 has no NaN, clamp NaN to positive max value (1.75)
         // NaN has no meaningful sign, so always clamp to +1.75

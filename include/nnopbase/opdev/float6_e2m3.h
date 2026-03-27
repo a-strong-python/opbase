@@ -70,13 +70,6 @@ struct Float6E2M3 {
         value = FloatToFloat6E2M3(v).value;
     }
 
-    template<typename T>
-    Float6E2M3 &operator=(T other)
-    {
-        value = FloatToFloat6E2M3(static_cast<float>(other)).value;
-        return *this;
-    }
-
     operator float() const
     {
         return Float6E2M3ToFloat(*this);
@@ -85,24 +78,6 @@ struct Float6E2M3 {
     operator double() const
     {
         return static_cast<double>(Float6E2M3ToFloat(*this));
-    }
-
-    Float6E2M3 &operator=(const double &dVal)
-    {
-        value = FloatToFloat6E2M3(static_cast<float>(dVal)).value;
-        return *this;
-    }
-
-    // Conversion to fp16_t
-    operator fp16_t() const
-    {
-        return fp16_t(Float6E2M3ToFloat(*this));
-    }
-
-    // Conversion to bfloat16
-    operator bfloat16() const
-    {
-        return bfloat16(static_cast<float>(*this));
     }
 
     static constexpr Float6E2M3 Epsilon()
