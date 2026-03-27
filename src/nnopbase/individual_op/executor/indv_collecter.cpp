@@ -484,14 +484,14 @@ aclnnStatus NnopbaseLoadTilingSo(std::vector<std::pair<std::string, gert::OppImp
                 OP_LOGI("Real path for tiling so: %s", soPath.data());
                 
                 auto registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(basePath[i].second);
-                OP_LOGI("GetSpaceRegistry for path [%s], registry ptr: %p", basePath[i].second.c_str(), registry.get());
+                OP_LOGI("GetSpaceRegistry for version tag [%d], registry ptr: %p", static_cast<int>(basePath[i].second), registry.get());
                 
                 if (registry == nullptr) {
                     registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
                     NNOPBASE_ASSERT_NOTNULL_RETVAL(registry);
                     OP_LOGI("Created new registry, ptr: %p", registry.get());
                     gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(registry, basePath[i].second);
-                    OP_LOGI("SetSpaceRegistry done for path: %s", basePath[i].second.c_str());
+                    OP_LOGI("SetSpaceRegistry done for version tag: %d", static_cast<int>(basePath[i].second));
                 }
                 
                 std::string packageName = GetOpSoPackageName(tilingSoPath);
