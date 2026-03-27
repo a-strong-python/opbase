@@ -481,15 +481,36 @@ aclnnStatus NnopbaseLoadTilingSo(std::vector<std::pair<std::string, gert::OppImp
             if (mmRealPath(tilingSoPath.c_str(), &(soPath[0U]), NNOPBASE_FILE_PATH_MAX_LEN) != EN_OK) {
                 OP_LOGW("Get op tiling so path for %s failed, errmsg:%s.", tilingSoPath.c_str(), NnopbaseGetmmErrorMsg());
             } else {
+                OP_LOGI("Real path for tiling so: %s", soPath.data());
+                
                 auto registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(basePath[i].second);
+                OP_LOGI("GetSpaceRegistry for path [%s], registry ptr: %p", basePath[i].second.c_str(), registry.get());
+                
                 if (registry == nullptr) {
                     registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
                     NNOPBASE_ASSERT_NOTNULL_RETVAL(registry);
+                    OP_LOGI("Created new registry, ptr: %p", registry.get());
                     gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(registry, basePath[i].second);
+                    OP_LOGI("SetSpaceRegistry done for path: %s", basePath[i].second.c_str());
                 }
-                gert::OppSoDesc oppSoDesc({ge::AscendString(soPath.data())}, ge::AscendString(GetOpSoPackageName(tilingSoPath).c_str()));
-                registry->AddSoToRegistry(oppSoDesc);
-                openSoSuccess = true;
+                
+                std::string packageName = GetOpSoPackageName(tilingSoPath);
+                OP_LOGI("GetOpSoPackageName: tilingSoPath=[%s], packageName=[%s]", tilingSoPath.c_str(), packageName.c_str());
+                
+                OP_LOGI("Creating OppSoDesc with soPath=[%s], packageName=[%s]", soPath.data(), packageName.c_str());
+                gert::OppSoDesc oppSoDesc({ge::AscendString(soPath.data())}, ge::AscendString(packageName.c_str()));
+                OP_LOGI("OppSoDesc created successfully");
+                
+                OP_LOGI("Calling AddSoToRegistry, registry ptr: %p", registry.get());
+                auto addResult = registry->AddSoToRegistry(oppSoDesc);
+                OP_LOGI("AddSoToRegistry result: %d", static_cast<int>(addResult));
+                
+                if (addResult == ge::GRAPH_SUCCESS) {
+                    openSoSuccess = true;
+                    OP_LOGI("AddSoToRegistry succeeded for: %s", soPath.data());
+                } else {
+                    OP_LOGW("AddSoToRegistry failed for: %s, result: %d", soPath.data(), static_cast<int>(addResult));
+                }
             }
         }
     }
