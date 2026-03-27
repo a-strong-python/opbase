@@ -673,11 +673,16 @@ aclnnStatus NnopbaseKernelRegister(NnopbaseExecutor *executor, NnopbaseBinInfo *
     auto &registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
     NNOPBASE_ASSERT_NOTNULL_RETVAL(registry);
     auto opImpl = registry->GetOpImpl(executor->opType);
+    OP_LOGW("DEBUG HERE , %d, %d, %s", opImpl != nullptr,  opImpl->exception_func != nullptr, executor->opType);
     if (opImpl != nullptr && opImpl->exception_func != nullptr) {
+        OP_LOGW("Start to register customized exception dump parse function for op: %s.", executor->opType);
         OP_LOGI("Start to register customized exception dump parse function for op: %s.", executor->opType);
         NNOPBASE_ASSERT_OK_RETVAL(aclrtBinarySetExceptionCallback(binInfo->binHandle,
             reinterpret_cast<aclrtOpExceptionCallback>(opImpl->exception_func), nullptr));
+        OP_LOGW("Register customized exception dump parse function for op: %s successfully.", executor->opType);
         OP_LOGI("Register customized exception dump parse function for op: %s successfully.", executor->opType);
+    } else {
+        OP_LOGW("For null: Register customized exception dump parse function for op: %s .", executor->opType);
     }
     if (binInfo->initValues.size() > 0U) {
         NNOPBASE_ASSERT_OK_RETVAL(SetTensorDataSizeToInitValue(executor));
