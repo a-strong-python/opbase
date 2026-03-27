@@ -16,9 +16,6 @@
 #include <limits>
 #include <ostream>
 
-#include "opdev/fp16_t.h"
-#include "opdev/bfloat16.h"
-
 namespace op {
 
 /**
@@ -57,6 +54,10 @@ struct Float8E5M2 {
     static constexpr uint8_t NAN_VALUE = 0x7F;      // 0 11111 11
     static constexpr uint8_t NEG_NAN_VALUE = 0xFF;  // 1 11111 11
 
+    // FP32 format constants
+    static constexpr int FP32_EXP_BIAS_VAL = 127;
+    static constexpr int FP32_MAN_LEN_VAL = 23;
+
     // Default constructor - initialize to zero
     Float8E5M2() : value(0) {}
 
@@ -69,13 +70,6 @@ struct Float8E5M2 {
         value = FloatToFloat8E5M2(v).value;
     }
 
-    template<typename T>
-    Float8E5M2 &operator=(T other)
-    {
-        value = FloatToFloat8E5M2(static_cast<float>(other)).value;
-        return *this;
-    }
-
     operator float() const
     {
         return Float8E5M2ToFloat(*this);
@@ -84,24 +78,6 @@ struct Float8E5M2 {
     operator double() const
     {
         return static_cast<double>(Float8E5M2ToFloat(*this));
-    }
-
-    Float8E5M2 &operator=(const double &dVal)
-    {
-        value = FloatToFloat8E5M2(static_cast<float>(dVal)).value;
-        return *this;
-    }
-
-    // Conversion to fp16_t
-    operator fp16_t() const
-    {
-        return fp16_t(Float8E5M2ToFloat(*this));
-    }
-
-    // Conversion to bfloat16
-    operator bfloat16() const
-    {
-        return bfloat16(static_cast<float>(*this));
     }
 
     static constexpr Float8E5M2 Epsilon()
@@ -170,10 +146,9 @@ private:
 
         // FP32: 1 sign, 8 exp (bias 127), 23 man
         // FP8 E5M2: 1 sign, 5 exp (bias 15), 2 man
-        // Using FP32_EXP_BIAS and FP32_MAN_LEN from fp16_t.h
 
-        int32_t fp32Exp = static_cast<int32_t>(exp) - EXP_BIAS + FP32_EXP_BIAS;
-        uint32_t fp32Man = man << (FP32_MAN_LEN - MAN_BITS);
+        int32_t fp32Exp = static_cast<int32_t>(exp) - EXP_BIAS + FP32_EXP_BIAS_VAL;
+        uint32_t fp32Man = man << (FP32_MAN_LEN_VAL - MAN_BITS);
 
         if (exp == 0) {
             // Denormalized number
@@ -185,16 +160,16 @@ private:
                     shift++;
                 }
                 man &= MAN_MASK;  // Remove implicit leading 1
-                fp32Exp = 1 - EXP_BIAS + FP32_EXP_BIAS - shift;
-                fp32Man = man << (FP32_MAN_LEN - MAN_BITS);
+                fp32Exp = 1 - EXP_BIAS + FP32_EXP_BIAS_VAL - shift;
+                fp32Man = man << (FP32_MAN_LEN_VAL - MAN_BITS);
             }
         } else {
             // Normal number - add implicit leading 1
-            fp32Man |= (1 << FP32_MAN_LEN);
+            fp32Man |= (1 << FP32_MAN_LEN_VAL);
         }
 
         FP32 result;
-        result.u = (sign << 31) | ((fp32Exp & 0xFF) << FP32_MAN_LEN) | (fp32Man & 0x7FFFFF);
+        result.u = (sign << 31) | ((fp32Exp & 0xFF) << FP32_MAN_LEN_VAL) | (fp32Man & 0x7FFFFF);
         return result.f;
     }
 
@@ -209,8 +184,6 @@ private:
         uint32_t sign = (fp32.u >> 31) & 1;
         uint32_t exp = (fp32.u >> 23) & 0xFF;
         uint32_t man = fp32.u & 0x7FFFFF;
-
-        // Using FP32_EXP_BIAS and FP32_MAN_LEN from fp16_t.h
 
         if (exp == 0 && man == 0) {
             // Zero
@@ -228,7 +201,7 @@ private:
 
         if (exp == 0) {
             // Denormalized FP32 input
-            fp8Exp = 1 - FP32_EXP_BIAS + EXP_BIAS;
+            fp8Exp = 1 - FP32_EXP_BIAS_VAL + EXP_BIAS;
             // Normalize the FP32 denormal
             while ((man & 0x800000) == 0) {
                 man <<= 1;
@@ -236,11 +209,11 @@ private:
             }
             man &= 0x7FFFFF;
         } else {
-            fp8Exp = static_cast<int32_t>(exp) - FP32_EXP_BIAS + EXP_BIAS;
+            fp8Exp = static_cast<int32_t>(exp) - FP32_EXP_BIAS_VAL + EXP_BIAS;
         }
 
         // Round mantissa from 23 bits to 2 bits with round-to-nearest-even
-        int mantissaShift = FP32_MAN_LEN - MAN_BITS;
+        int mantissaShift = FP32_MAN_LEN_VAL - MAN_BITS;
         uint32_t manRoundBit = (man >> (mantissaShift - 1)) & 1;
         uint32_t manStickyBits = (man & ((1 << (mantissaShift - 1)) - 1)) ? 1 : 0;
         uint32_t manLsb = (man >> mantissaShift) & 1;

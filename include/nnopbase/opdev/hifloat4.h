@@ -16,9 +16,6 @@
 #include <limits>
 #include <ostream>
 
-#include "opdev/fp16_t.h"
-#include "opdev/bfloat16.h"
-
 namespace op {
 
 /**
@@ -66,6 +63,10 @@ struct HiFloat4 {
     static constexpr uint8_t MAN_MASK = 0x03;       // 0 0 11 (bits 1-0)
     static constexpr uint8_t MAX_EXP = 0x01;        // 1
 
+    // FP32 format constants
+    static constexpr int FP32_EXP_BIAS_VAL = 127;
+    static constexpr int FP32_MAN_LEN_VAL = 23;
+
     // Default constructor - initialize to zero
     HiFloat4() : value(0) {}
 
@@ -75,42 +76,17 @@ struct HiFloat4 {
 
     HiFloat4(float v)
     {
-        value = float_to_hifloat4(v).value;
-    }
-
-    template<typename T>
-    HiFloat4 &operator=(T other)
-    {
-        value = float_to_hifloat4(static_cast<float>(other)).value;
-        return *this;
+        value = FloatToHiFloat4(v).value;
     }
 
     operator float() const
     {
-        return hifloat4_to_float(*this);
+        return HiFloat4ToFloat(*this);
     }
 
     operator double() const
     {
-        return static_cast<double>(hifloat4_to_float(*this));
-    }
-
-    HiFloat4 &operator=(const double &dVal)
-    {
-        value = float_to_hifloat4(static_cast<float>(dVal)).value;
-        return *this;
-    }
-
-    // Conversion to fp16_t
-    operator fp16_t() const
-    {
-        return fp16_t(hifloat4_to_float(*this));
-    }
-
-    // Conversion to bfloat16
-    operator bfloat16() const
-    {
-        return bfloat16(static_cast<float>(*this));
+        return static_cast<double>(HiFloat4ToFloat(*this));
     }
 
     static constexpr HiFloat4 Epsilon()
@@ -161,7 +137,7 @@ private:
         float f;
     };
 
-    static float hifloat4_to_float(HiFloat4 fp4)
+    static float HiFloat4ToFloat(HiFloat4 fp4)
     {
         if (fp4.IsZero()) {
             return (fp4.value & SIGN_MASK) ? -0.0f : 0.0f;
@@ -173,10 +149,9 @@ private:
 
         // FP32: 1 sign, 8 exp (bias 127), 23 man
         // HiFloat4: 1 sign, 1 exp (bias 1), 2 man
-        // Using FP32_EXP_BIAS and FP32_MAN_LEN from fp16_t.h
 
         int32_t fp32_exp;
-        uint32_t fp32_man = man << (FP32_MAN_LEN - MAN_BITS);
+        uint32_t fp32_man = man << (FP32_MAN_LEN_VAL - MAN_BITS);
 
         if (exp == 0) {
             // Denormalized number
@@ -192,23 +167,23 @@ private:
                 }
                 // Effective exponent for denorm is 1-bias=0
                 // fp32_exp = FP32_BIAS + (1-bias) - shift = 127 - shift
-                fp32_exp = 1 - EXP_BIAS + FP32_EXP_BIAS - shift;
-                fp32_man = (temp_man & MAN_MASK) << (FP32_MAN_LEN - MAN_BITS);
+                fp32_exp = 1 - EXP_BIAS + FP32_EXP_BIAS_VAL - shift;
+                fp32_man = (temp_man & MAN_MASK) << (FP32_MAN_LEN_VAL - MAN_BITS);
             } else {
                 fp32_exp = 0;
             }
         } else {
             // Normal number: value = 2^(1-1) * (1 + man/4) = (1 + man/4)
-            fp32_exp = 1 - EXP_BIAS + FP32_EXP_BIAS;  // 127
-            fp32_man |= (1 << FP32_MAN_LEN);  // Add implicit 1
+            fp32_exp = 1 - EXP_BIAS + FP32_EXP_BIAS_VAL;  // 127
+            fp32_man |= (1 << FP32_MAN_LEN_VAL);  // Add implicit 1
         }
 
         FP32 result;
-        result.u = (sign << 31) | ((fp32_exp & 0xFF) << FP32_MAN_LEN) | (fp32_man & 0x7FFFFF);
+        result.u = (sign << 31) | ((fp32_exp & 0xFF) << FP32_MAN_LEN_VAL) | (fp32_man & 0x7FFFFF);
         return result.f;
     }
 
-    static HiFloat4 float_to_hifloat4(float f)
+    static HiFloat4 FloatToHiFloat4(float f)
     {
         // HiFloat4 has no NaN, clamp NaN to positive max value (1.75)
         // NaN has no meaningful sign, so always clamp to +1.75
@@ -222,8 +197,6 @@ private:
         uint32_t sign = (fp32.u >> 31) & 1;
         uint32_t exp = (fp32.u >> 23) & 0xFF;
         uint32_t man = fp32.u & 0x7FFFFF;
-
-        // Using FP32_EXP_BIAS and FP32_MAN_LEN from fp16_t.h
 
         if (exp == 0 && man == 0) {
             // Zero
@@ -242,18 +215,18 @@ private:
 
         if (exp == 0) {
             // Denormalized FP32 input
-            fp4_exp = 1 - FP32_EXP_BIAS + EXP_BIAS;
+            fp4_exp = 1 - FP32_EXP_BIAS_VAL + EXP_BIAS;
             while ((man & 0x800000) == 0) {
                 man <<= 1;
                 fp4_exp--;
             }
             man &= 0x7FFFFF;
         } else {
-            fp4_exp = static_cast<int32_t>(exp) - FP32_EXP_BIAS + EXP_BIAS;
+            fp4_exp = static_cast<int32_t>(exp) - FP32_EXP_BIAS_VAL + EXP_BIAS;
         }
 
         // Round mantissa from 23 bits to 2 bits with round-to-nearest-even
-        int mantissa_shift = FP32_MAN_LEN - MAN_BITS;
+        int mantissa_shift = FP32_MAN_LEN_VAL - MAN_BITS;
         uint32_t man_round_bit = (man >> (mantissa_shift - 1)) & 1;
         uint32_t man_sticky_bits = (man & ((1 << (mantissa_shift - 1)) - 1)) ? 1 : 0;
         uint32_t man_lsb = (man >> mantissa_shift) & 1;

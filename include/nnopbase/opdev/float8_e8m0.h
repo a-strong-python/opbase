@@ -16,9 +16,6 @@
 #include <limits>
 #include <ostream>
 
-#include "opdev/fp16_t.h"
-#include "opdev/bfloat16.h"
-
 namespace op {
 
 /**
@@ -69,42 +66,17 @@ struct Float8E8M0 {
 
     Float8E8M0(float v)
     {
-        value = float_to_float8_e8m0(v).value;
-    }
-
-    template<typename T>
-    Float8E8M0 &operator=(T other)
-    {
-        value = float_to_float8_e8m0(static_cast<float>(other)).value;
-        return *this;
+        value = FloatToFloat8E8M0(v).value;
     }
 
     operator float() const
     {
-        return float8_e8m0_to_float(*this);
+        return Float8E8M0ToFloat(*this);
     }
 
     operator double() const
     {
-        return static_cast<double>(float8_e8m0_to_float(*this));
-    }
-
-    Float8E8M0 &operator=(const double &dVal)
-    {
-        value = float_to_float8_e8m0(static_cast<float>(dVal)).value;
-        return *this;
-    }
-
-    // Conversion to fp16_t
-    operator fp16_t() const
-    {
-        return fp16_t(float8_e8m0_to_float(*this));
-    }
-
-    // Conversion to bfloat16
-    operator bfloat16() const
-    {
-        return bfloat16(static_cast<float>(*this));
+        return static_cast<double>(Float8E8M0ToFloat(*this));
     }
 
     static constexpr Float8E8M0 Epsilon()
@@ -164,7 +136,7 @@ struct Float8E8M0 {
     }
 
 private:
-    static float float8_e8m0_to_float(Float8E8M0 fp8)
+    static float Float8E8M0ToFloat(Float8E8M0 fp8)
     {
         if (fp8.IsZero()) {
             return 0.0f;
@@ -190,7 +162,7 @@ private:
         return result.f;
     }
 
-    static Float8E8M0 float_to_float8_e8m0(float f)
+    static Float8E8M0 FloatToFloat8E8M0(float f)
     {
         if (std::isnan(f)) {
             return Float8E8M0(NAN_VALUE, FromBits());
@@ -208,11 +180,6 @@ private:
         // E8M0 has no infinity encoding, clamp to max value (0xFE)
         if (std::isinf(f)) {
             return Float8E8M0(0xFE, FromBits());
-        }
-
-        // E8M0 is unsigned, negative values are not representable
-        if (f < 0.0f) {
-            return Float8E8M0(NAN_VALUE, FromBits());
         }
 
         // E8M0 can only represent powers of 2

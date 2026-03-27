@@ -16,9 +16,6 @@
 #include <limits>
 #include <ostream>
 
-#include "opdev/fp16_t.h"
-#include "opdev/bfloat16.h"
-
 namespace op {
 
 /**
@@ -58,6 +55,10 @@ struct Float4E2M1 {
     static constexpr uint8_t MAN_MASK = 0x01;       // 0 00 1 (bit 0)
     static constexpr uint8_t MAX_EXP = 0x03;        // 11
 
+    // FP32 format constants
+    static constexpr int FP32_EXP_BIAS_VAL = 127;
+    static constexpr int FP32_MAN_LEN_VAL = 23;
+
     // Default constructor - initialize to zero
     Float4E2M1() : value(0) {}
 
@@ -70,13 +71,6 @@ struct Float4E2M1 {
         value = FloatToFloat4E2M1(v).value;
     }
 
-    template<typename T>
-    Float4E2M1 &operator=(T other)
-    {
-        value = FloatToFloat4E2M1(static_cast<float>(other)).value;
-        return *this;
-    }
-
     operator float() const
     {
         return Float4E2M1ToFloat(*this);
@@ -85,24 +79,6 @@ struct Float4E2M1 {
     operator double() const
     {
         return static_cast<double>(Float4E2M1ToFloat(*this));
-    }
-
-    Float4E2M1 &operator=(const double &dVal)
-    {
-        value = FloatToFloat4E2M1(static_cast<float>(dVal)).value;
-        return *this;
-    }
-
-    // Conversion to fp16_t
-    operator fp16_t() const
-    {
-        return fp16_t(Float4E2M1ToFloat(*this));
-    }
-
-    // Conversion to bfloat16
-    operator bfloat16() const
-    {
-        return bfloat16(static_cast<float>(*this));
     }
 
     static constexpr Float4E2M1 Epsilon()
@@ -168,10 +144,9 @@ private:
 
         // FP32: 1 sign, 8 exp (bias 127), 23 man
         // FP4 E2M1: 1 sign, 2 exp (bias 1), 1 man
-        // Using FP32_EXP_BIAS and FP32_MAN_LEN from fp16_t.h
 
-        int32_t fp32Exp = static_cast<int32_t>(exp) - EXP_BIAS + FP32_EXP_BIAS;
-        uint32_t fp32Man = man << (FP32_MAN_LEN - MAN_BITS);
+        int32_t fp32Exp = static_cast<int32_t>(exp) - EXP_BIAS + FP32_EXP_BIAS_VAL;
+        uint32_t fp32Man = man << (FP32_MAN_LEN_VAL - MAN_BITS);
 
         if (exp == 0) {
             // Denormalized number
@@ -179,16 +154,16 @@ private:
                 // OCP MX E2M1 denorm: value = 2^(1-bias) × (man/2) = 2^0 × 0.5 = 0.5
                 // FP32 表示: exp=126 对应 2^(-1), 配合隐含的 1.0 得到 0.5
                 // man=1 -> 0.5
-                fp32Exp = 1 - EXP_BIAS + FP32_EXP_BIAS - 1;  // = 126, 对应 2^(-1)
+                fp32Exp = 1 - EXP_BIAS + FP32_EXP_BIAS_VAL - 1;  // = 126, 对应 2^(-1)
                 fp32Man = 0;  // FP32 隐含的 1.0 正好表示 E2M1 的 man/2 = 0.5
             }
         } else {
             // Normal number - add implicit leading 1
-            fp32Man |= (1 << FP32_MAN_LEN);
+            fp32Man |= (1 << FP32_MAN_LEN_VAL);
         }
 
         FP32 result;
-        result.u = (sign << 31) | ((fp32Exp & 0xFF) << FP32_MAN_LEN) | (fp32Man & 0x7FFFFF);
+        result.u = (sign << 31) | ((fp32Exp & 0xFF) << FP32_MAN_LEN_VAL) | (fp32Man & 0x7FFFFF);
         return result.f;
     }
 
@@ -207,8 +182,6 @@ private:
         uint32_t exp = (fp32.u >> 23) & 0xFF;
         uint32_t man = fp32.u & 0x7FFFFF;
 
-        // Using FP32_EXP_BIAS and FP32_MAN_LEN from fp16_t.h
-
         if (exp == 0 && man == 0) {
             // Zero
             return Float4E2M1(static_cast<uint8_t>(sign << 3), FromBits());
@@ -226,18 +199,18 @@ private:
 
         if (exp == 0) {
             // Denormalized FP32 input
-            fp4Exp = 1 - FP32_EXP_BIAS + EXP_BIAS;
+            fp4Exp = 1 - FP32_EXP_BIAS_VAL + EXP_BIAS;
             while ((man & 0x800000) == 0) {
                 man <<= 1;
                 fp4Exp--;
             }
             man &= 0x7FFFFF;
         } else {
-            fp4Exp = static_cast<int32_t>(exp) - FP32_EXP_BIAS + EXP_BIAS;
+            fp4Exp = static_cast<int32_t>(exp) - FP32_EXP_BIAS_VAL + EXP_BIAS;
         }
 
         // Round mantissa from 23 bits to 1 bit with round-to-nearest-even
-        int mantissaShift = FP32_MAN_LEN - MAN_BITS;
+        int mantissaShift = FP32_MAN_LEN_VAL - MAN_BITS;
         uint32_t manRoundBit = (man >> (mantissaShift - 1)) & 1;
         uint32_t manStickyBits = (man & ((1 << (mantissaShift - 1)) - 1)) ? 1 : 0;
         uint32_t manLsb = (man >> mantissaShift) & 1;
