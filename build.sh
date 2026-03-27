@@ -51,7 +51,7 @@ checkopts() {
     ENABLE_ST="off"
     MAKE_CLEAN_ALL="off"
     EXEC_TEST="off"
-    BUILD_TYPE="Release"
+    BUILD_TYPE="Debug"
     BUILD_MODE=""
     ENABLE_COVERAGE="off"
     ENABLE_PKG_ASAN="off"
@@ -185,7 +185,7 @@ build_ops_base() {
     -DCANN_3RD_LIB_PATH=${CANN_3RD_LIB_PATH} \
     -DPRODUCT_SIDE=device \
     -DDCMAKE_WGET_FLAGS='--no-check-certificate' \
-    -DCMAKE_BUILD_TYPE=${BUILD_TYPE} \
+    -DCMAKE_BUILD_TYPE=Debug \
     -DBUILD_MODE=${BUILD_MODE} \
     -DENABLE_PKG_ASAN=${ENABLE_PKG_ASAN} \
     -DENABLE_COVERAGE=${ENABLE_COVERAGE}"
