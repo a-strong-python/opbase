@@ -497,8 +497,14 @@ aclnnStatus NnopbaseLoadTilingSo(std::vector<std::pair<std::string, gert::OppImp
                 std::string packageName = GetOpSoPackageName(tilingSoPath);
                 OP_LOGI("GetOpSoPackageName: tilingSoPath=[%s], packageName=[%s]", tilingSoPath.c_str(), packageName.c_str());
                 
-                OP_LOGI("Creating OppSoDesc with soPath=[%s], packageName=[%s]", soPath.data(), packageName.c_str());
-                gert::OppSoDesc oppSoDesc({ge::AscendString(soPath.data())}, ge::AscendString(packageName.c_str()));
+                // 关键修复：创建独立的字符串副本，避免复用 soPath 缓冲区
+                std::string soPathCopy(soPath.data());
+                OP_LOGI("Creating OppSoDesc with soPath=[%s], packageName=[%s]", soPathCopy.c_str(), packageName.c_str());
+                
+                ge::AscendString soPathAscend(soPathCopy.c_str());
+                ge::AscendString packageNameAscend(packageName.c_str());
+                std::vector<ge::AscendString> soPathList = {soPathAscend};
+                gert::OppSoDesc oppSoDesc(soPathList, packageNameAscend);
                 OP_LOGI("OppSoDesc created successfully");
                 
                 OP_LOGI("Calling AddSoToRegistry, registry ptr: %p", registry.get());
@@ -507,9 +513,9 @@ aclnnStatus NnopbaseLoadTilingSo(std::vector<std::pair<std::string, gert::OppImp
                 
                 if (addResult == ge::GRAPH_SUCCESS) {
                     openSoSuccess = true;
-                    OP_LOGI("AddSoToRegistry succeeded for: %s", soPath.data());
+                    OP_LOGI("AddSoToRegistry succeeded for: %s", soPathCopy.c_str());
                 } else {
-                    OP_LOGW("AddSoToRegistry failed for: %s, result: %d", soPath.data(), static_cast<int>(addResult));
+                    OP_LOGW("AddSoToRegistry failed for: %s, result: %d", soPathCopy.c_str(), static_cast<int>(addResult));
                 }
             }
         }
