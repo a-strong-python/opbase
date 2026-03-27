@@ -521,6 +521,7 @@ aclnnStatus NnopbaseLoadTilingSo(std::vector<std::pair<std::string, gert::OppImp
         }
     }
     if (openSoSuccess) {
+        OP_LOGI("lytest_success.");
         return OK;
     }
     OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Get op tiling so path failed.");
