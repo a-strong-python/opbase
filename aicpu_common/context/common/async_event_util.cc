@@ -87,7 +87,7 @@ void AsyncEventUtil::NotifyWait(void *notify_param, const uint32_t param_len) co
     notify_wait_func_(notify_param, param_len);
     return;
   }
-  KERNEL_LOG_WARN("Function[%s] is null", kNotifyWaitFunc);
+  KERNEL_LOG_ERROR("Function[%s] is null", kNotifyWaitFunc);
 }
 
 bool AsyncEventUtil::RegEventCb(const uint32_t event_id, const uint32_t sub_event_id,
