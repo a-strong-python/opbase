@@ -165,12 +165,18 @@ void ElewiseBaseTiling::AdaptEleBaseTilingData(const ElewiseTilingData& elewiseT
 void ElewiseBaseTiling::AdaptEleBaseTilingData16B(const ElewiseTilingData& elewiseTilingData,
                                                  EleBaseTilingData16B& eleBaseTilingData16B) {
     OP_LOGD("ElewiseTiling", "Enter AdaptEleBaseTilingData16B.");
-    
-    eleBaseTilingData16B.dim0 = elewiseTilingData.dim0;
-    eleBaseTilingData16B.ubFormer = elewiseTilingData.ubFormer;
-    eleBaseTilingData16B.coreNum = elewiseTilingData.coreNum;
 
-    numBlocks = elewiseTilingData.blockNum;
+    eleBaseTilingData16B.scheMode = GetScheMode();
+    eleBaseTilingData16B.dim0 = elewiseTilingData.dim0;
+    eleBaseTilingData16B.blockFormer = elewiseTilingData.blockFormer;
+    eleBaseTilingData16B.blockNum = elewiseTilingData.blockNum;
+    eleBaseTilingData16B.ubFormer = elewiseTilingData.ubFormer;
+    eleBaseTilingData16B.ubLoopOfFormerBlock = elewiseTilingData.ubLoopOfFormerBlock;
+    eleBaseTilingData16B.ubLoopOfTailBlock = elewiseTilingData.ubLoopOfTailBlock;
+    eleBaseTilingData16B.ubTailOfFormerBlock = elewiseTilingData.ubTailOfFormerBlock;
+    eleBaseTilingData16B.ubTailOfTailBlock = elewiseTilingData.ubTailOfTailBlock;
+    eleBaseTilingData16B.elemNum = elewiseTilingData.elemNum;
+    eleBaseTilingData16B.coreNum = static_cast<int32_t>(elewiseTilingData.coreNum);
 }
 
 ge::graphStatus ElewiseBaseTiling::AdaptEleBaseTilingData24B(const ElewiseTilingData& elewiseTilingData) {

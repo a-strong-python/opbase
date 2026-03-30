@@ -9,12 +9,11 @@
  */
 
 /*!
- * \file elewise_sch_16b.h
+ * \file elewise_sch.h
  * \brief
  */
-#ifndef ELEWISE_SCH_16B_H_
-#define ELEWISE_SCH_16B_H_
-
+#ifndef ELEWISE_SCH_H_
+#define ELEWISE_SCH_H_
 #include "atvoss/util/dag.h"
 #include "atvoss/util/kernel_vec_intf_apt.h"
 #include "atvoss/util/sync.h"
@@ -27,54 +26,45 @@ namespace Ops {
 namespace Base {
 
 template <uint64_t schMode, class ElemDag>
-class ElementwiseSch16B {
+class ElementwiseSch {
  public:
-  __aicore__ inline explicit ElementwiseSch16B(__tiling_data_ptr__ EleBaseTilingData16B* baseTilingData) {
+  __aicore__ inline explicit ElementwiseSch(const EleBaseTiling16BData* baseTilingData, TPipe *pipe) {
     tilingData = baseTilingData;
-
-    dim0_ = tilingData->dim0;
-    ubFormer_ = tilingData->ubFormer;
-    coreNum_ = tilingData->coreNum;
-    
-    blockFormer_ = ((dim0_ + coreNum_ - 1) / coreNum_ + CACHE_LINE_BYTE_LENGTH - 1) / CACHE_LINE_BYTE_LENGTH * CACHE_LINE_BYTE_LENGTH;
-    blockNum_ = (dim0_ + blockFormer_ - 1) / blockFormer_;
-    blockTail_ = dim0_ - (blockNum_ - 1) * blockFormer_;
-    ubLoopOfFormerBlock_ = (blockFormer_ + ubFormer_ - 1) / ubFormer_;
-    ubLoopOfTailBlock_ = (blockTail_ + ubFormer_ - 1) / ubFormer_;
-    ubTailOfFormerBlock_ = blockFormer_ - (ubLoopOfFormerBlock_ - 1) * ubFormer_;
-    ubTailOfTailBlock_ = blockTail_ - (ubLoopOfTailBlock_ - 1) * ubFormer_;
+    pipePtr = pipe;
   }
 
   /**
-   * 初始化ElementwiseSch16B对象
+   * 初始化ElementwiseSch对象
    * @tparam Args 输入Args类型
    * @param args 输入args参数列表，需要匹配DAG图中PlaceHolder的顺序[In0, In1..., Out0, Out1...]
    */
   template <class... Args>
   __aicore__ inline void Init(Args... args) {
     static_assert(inputNums + outputNums == sizeof...(Args),
-                  "ElementwiseSch16B.Init args num should match DAG holders.");
+                  "ElementwiseSch.Init args num should match DAG holders.");
     InitInputArgs<0>(args...);  // 调用入参分析,input,output
     RUN_LOG("BufferNum: %d, Mte2Num: %d, Mte3Num: %d, BufLevel: %d",
             ElemDag::BufferNum, ElemDag::Mte2Num,
             ElemDag::Mte3Num, ElemDag::BufLevel);
-    blockLen = ubFormer_ * ElemDag::MaxDtypeBytes;
+    pipePtr->InitBuffer(buf, tilingData->ubFormer * ElemDag::MaxDtypeBytes * ElemDag::BufferNum);
+    tensorPool = buf.Get<uint8_t>();
+    blockLen = tilingData->ubFormer * ElemDag::MaxDtypeBytes;
   }
 
   /**
-   * 执行ElementwiseSch16B
+   * 执行ElementwiseSch
    */
   __aicore__ inline void Process() {
     uint64_t offset = 0;
     uint64_t loopNum =
-        GetBlockIdx() == blockNum_ - 1 ? ubLoopOfTailBlock_ : ubLoopOfFormerBlock_;
+        GetBlockIdx() == tilingData->blockNum - 1 ? tilingData->ubLoopOfTailBlock : tilingData->ubLoopOfFormerBlock;
     uint64_t tailNum =
-        GetBlockIdx() == blockNum_ - 1 ? ubTailOfTailBlock_ : ubTailOfFormerBlock_;
+        GetBlockIdx() == tilingData->blockNum - 1 ? tilingData->ubTailOfTailBlock : tilingData->ubTailOfFormerBlock;
     uint64_t i = 0;
     for (; i < loopNum - 1; i++) {
       // ub整循环处理的元素个数
-      Run<0>(offset, ubFormer_, i&1);
-      offset += ubFormer_;
+      Run<0>(offset, tilingData->ubFormer, i&1);
+      offset += tilingData->ubFormer;
     }
 
     // ub尾循环处理的元素个数
@@ -103,9 +93,9 @@ class ElementwiseSch16B {
   template <typename DataType>
   __aicore__ inline int64_t CalcBlockOffset() {
     if constexpr (std::is_same<DataType, uint1_t>::value) {
-      return blockFormer_ * GetBlockIdx() / BYTE_LENGTH;
+      return tilingData->blockFormer * GetBlockIdx() / BYTE_LENGTH;
     }
-    return blockFormer_ * GetBlockIdx() * sizeof(DataType);
+    return tilingData->blockFormer * GetBlockIdx() * sizeof(DataType);
   }
 
   template <int target, typename T>
@@ -190,7 +180,8 @@ class ElementwiseSch16B {
 
     // Prepare input args
     uint8_t bufId = GetBufId<pos>(pingPong);
-    LocalTensor<TensorType> inTensor(AscendC::TPosition::VECIN, bufId * blockLen, blockLen / sizeof(TensorType));
+    LocalTensor<TensorType> inTensor = tensorPool[bufId * blockLen].template ReinterpretCast<TensorType>();
+    inTensor.SetBufferLen(blockLen / sizeof(TensorType));
     GlobalTensor<TensorType> globalTensor;
     globalTensor.SetGlobalBuffer(
         reinterpret_cast<__gm__ TensorType*>(inGm[InputOp::Pos].GetPhyAddr(offset * sizeof(TensorType))));
@@ -229,7 +220,8 @@ class ElementwiseSch16B {
 
     // Prepare input args
     uint8_t bufId = GetBufId<GetFunOutputPos<input>()>(pingPong);
-    LocalTensor<inputType> localTensor(AscendC::TPosition::VECOUT, bufId * blockLen, blockLen / sizeof(inputType));
+    LocalTensor<inputType> localTensor = tensorPool[bufId * blockLen].template ReinterpretCast<inputType>();
+    localTensor.SetBufferLen(blockLen / sizeof(inputType));
     static_assert(output::Pos < outputNums, "output Pos is not less than output number.");
     GlobalTensor<inputType> globalTensor;
     globalTensor.SetGlobalBuffer(
@@ -308,7 +300,8 @@ class ElementwiseSch16B {
         if constexpr (!isDuplicate) {
           GetTensor<TPosition::VECCALC>(bufId);
         }
-        LocalTensor<TensorType> inputTensor(AscendC::TPosition::VECCALC, bufId * blockLen, blockLen / sizeof(TensorType));
+        LocalTensor<TensorType> inputTensor = tensorPool[bufId * blockLen].template ReinterpretCast<TensorType>();
+        inputTensor.SetBufferLen(blockLen / sizeof(TensorType));
         return inputTensor;
       }
     } else {
@@ -403,7 +396,8 @@ class ElementwiseSch16B {
     // Prepare output args
     using OutputType = typename Op::template FunRetArgType<0>;
     uint8_t bufId = GetBufId<pos>(pingPong);
-    LocalTensor<OutputType> outTensor(AscendC::TPosition::VECCALC, bufId * blockLen, blockLen / sizeof(OutputType));
+    LocalTensor<OutputType> outTensor = tensorPool[bufId * blockLen].template ReinterpretCast<OutputType>();
+    outTensor.SetBufferLen(blockLen / sizeof(OutputType));
     // Set getBuf
     GetTensor<TPosition::VECCALC>(bufId);
     // Run Op
@@ -457,27 +451,17 @@ class ElementwiseSch16B {
 
   private:
   constexpr static uint64_t BYTE_LENGTH = 8;
-  constexpr static uint64_t CACHE_LINE_BYTE_LENGTH = 512;
   constexpr static int inputNums = ElemDag::InputSize;
   constexpr static int outputNums = ElemDag::OutputSize;
   constexpr static auto bufferIds = ElemDag::template GetBufferIds<true, false>();
   GlobalTensor<uint8_t> inGm[inputNums];
   GlobalTensor<uint8_t> outGm[outputNums];
   TPipe *pipePtr;
+  TBuf<TPosition::VECCALC> buf;
+  LocalTensor<uint8_t> tensorPool;
   int blockLen = 0;
 
-  int64_t dim0_ = 0;
-  int64_t ubFormer_ = 0;
-  int64_t blockFormer_ = 0;
-  int64_t blockNum_ = 0;
-  int64_t blockTail_ = 0;
-  int64_t coreNum_ = 0;
-  int64_t ubLoopOfFormerBlock_ = 0;
-  int64_t ubLoopOfTailBlock_ = 0;
-  int64_t ubTailOfFormerBlock_ = 0;
-  int64_t ubTailOfTailBlock_ = 0;
-
-  __tiling_data_ptr__ EleBaseTilingData16B* tilingData;
+  const EleBaseTilingData* tilingData;
   typename ElemDag::VarType scalars;
   typename ElemDag::ScalarOpType opScalars;
 };
@@ -485,4 +469,4 @@ class ElementwiseSch16B {
 }  // namespace Base
 } // namespace Ops
 
-#endif  // ELEWISE_SCH_16B_H_
+#endif  // ELEWISE_SCH_H_
