@@ -161,15 +161,28 @@ void ElewiseBaseTiling::AdaptEleBaseTilingData(const ElewiseTilingData& elewiseT
     eleBaseTilingData.coreNum = static_cast<int32_t>(elewiseTilingData.coreNum);
 }
 
-
+void ElewiseBaseTiling::AdaptEleBaseTilingDataT(const ElewiseTilingData& elewiseTilingData,
+    EleBaseTilingDataT& eleBaseTilingData) {
+OP_LOGD("ElewiseTiling", "Enter AdaptEleBaseTilingData.");  
+eleBaseTilingData.scheMode = GetScheMode();
+eleBaseTilingData.dim0 = elewiseTilingData.dim0;
+eleBaseTilingData.blockFormer = elewiseTilingData.blockFormer;
+eleBaseTilingData.blockNum = elewiseTilingData.blockNum;
+eleBaseTilingData.ubFormer = elewiseTilingData.ubFormer;
+eleBaseTilingData.ubLoopOfFormerBlock = elewiseTilingData.ubLoopOfFormerBlock;
+eleBaseTilingData.ubLoopOfTailBlock = elewiseTilingData.ubLoopOfTailBlock;
+eleBaseTilingData.ubTailOfFormerBlock = elewiseTilingData.ubTailOfFormerBlock;
+eleBaseTilingData.ubTailOfTailBlock = elewiseTilingData.ubTailOfTailBlock;
+eleBaseTilingData.elemNum = elewiseTilingData.elemNum;
+eleBaseTilingData.coreNum = static_cast<int32_t>(elewiseTilingData.coreNum);
+}
 void ElewiseBaseTiling::AdaptEleBaseTilingData16B(const ElewiseTilingData& elewiseTilingData,
                                                  EleBaseTilingData16B& eleBaseTilingData16B) {
     OP_LOGD("ElewiseTiling", "Enter AdaptEleBaseTilingData16B.");
-    
-    eleBaseTilingData16B.dim0 = elewiseTilingData.dim0;
-    eleBaseTilingData16B.ubFormer = elewiseTilingData.ubFormer;
-    eleBaseTilingData16B.coreNum = elewiseTilingData.coreNum;
 
+    eleBaseTilingData16B.dim0 = elewiseTilingData.dim0;
+    eleBaseTilingData16B.blockFormer = elewiseTilingData.blockFormer;
+    eleBaseTilingData16B.blockNum = elewiseTilingData.blockNum;
     numBlocks = elewiseTilingData.blockNum;
 }
 
