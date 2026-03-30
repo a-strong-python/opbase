@@ -43,6 +43,11 @@ struct EleBaseTilingData16B {
     int32_t ubFormer;
 };
 
+struct EleBaseTilingDataT {
+    int64_t dim0;
+    int32_t coreNum;
+    int32_t ubFormer;
+};
 struct EleBaseTilingData24B {
     int64_t dim0;
     int32_t coreNum;
