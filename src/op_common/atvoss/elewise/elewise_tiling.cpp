@@ -161,15 +161,22 @@ void ElewiseBaseTiling::AdaptEleBaseTilingData(const ElewiseTilingData& elewiseT
     eleBaseTilingData.coreNum = static_cast<int32_t>(elewiseTilingData.coreNum);
 }
 
+void ElewiseBaseTiling::AdaptEleBaseTilingDataT(const ElewiseTilingData& elewiseTilingData,
+    EleBaseTilingDataT& eleBaseTilingData) {
 
+
+    eleBaseTilingData.dim0 = elewiseTilingData.dim0;
+    eleBaseTilingData.ubFormer = elewiseTilingData.ubFormer;
+    eleBaseTilingData.coreNum = elewiseTilingData.coreNum;
+    numBlocks = elewiseTilingData.blockNum;
+}
 void ElewiseBaseTiling::AdaptEleBaseTilingData16B(const ElewiseTilingData& elewiseTilingData,
                                                  EleBaseTilingData16B& eleBaseTilingData16B) {
     OP_LOGD("ElewiseTiling", "Enter AdaptEleBaseTilingData16B.");
-    
+
     eleBaseTilingData16B.dim0 = elewiseTilingData.dim0;
     eleBaseTilingData16B.ubFormer = elewiseTilingData.ubFormer;
     eleBaseTilingData16B.coreNum = elewiseTilingData.coreNum;
-
     numBlocks = elewiseTilingData.blockNum;
 }
 
