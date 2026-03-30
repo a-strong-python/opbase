@@ -257,6 +257,18 @@ ge::graphStatus ElewiseBaseTiling::DoTiling(EleBaseTilingData& eleTilingDataV2, 
 }
 
 template <typename OpDag, bool CheckShape>
+ge::graphStatus ElewiseBaseTiling::DoTiling(EleBaseTilingDataT& eleTilingDataV2, int64_t extraSize, int64_t extraBufferNum) {
+    ElewiseTilingData elewiseTilingData;
+    auto status = DoTiling<OpDag, CheckShape>(elewiseTilingData, extraSize, extraBufferNum);
+    if (status != ge::GRAPH_SUCCESS) {
+        OP_LOGE(context_, "Do elewise tiling failed.");
+        return ge::GRAPH_FAILED;
+    }
+    AdaptEleBaseTilingDataT(elewiseTilingData, eleTilingDataV2);
+    return ge::GRAPH_SUCCESS;
+}
+
+template <typename OpDag, bool CheckShape>
 ge::graphStatus ElewiseBaseTiling::DoTiling(EleBaseTilingData16B& eleTilingData16B,int64_t extraSize, int64_t extraBufferNum) {
     ElewiseTilingData elewiseTilingData;
     auto status = DoTiling<OpDag, CheckShape>(elewiseTilingData, extraSize, extraBufferNum);
