@@ -30,8 +30,8 @@ template <uint64_t schMode, class ElemDag>
 class ElementwiseSch16B {
  public:
   __aicore__ inline explicit ElementwiseSch16B(__tiling_data_ptr__ EleBaseTilingData16B* baseTilingData) {
-    tilingData = baseTilingData;
-
+	tilingData = baseTilingData;
+pipePtr = &spipe;
     dim0_ = tilingData->dim0;
     ubFormer_ = tilingData->ubFormer;
     coreNum_ = tilingData->coreNum;
@@ -58,7 +58,9 @@ class ElementwiseSch16B {
     RUN_LOG("BufferNum: %d, Mte2Num: %d, Mte3Num: %d, BufLevel: %d",
             ElemDag::BufferNum, ElemDag::Mte2Num,
             ElemDag::Mte3Num, ElemDag::BufLevel);
-    blockLen = ubFormer_ * ElemDag::MaxDtypeBytes;
+    pipePtr->InitBuffer(buf, tilingData->ubFormer * ElemDag::MaxDtypeBytes * ElemDag::BufferNum);
+    tensorPool = buf.Get<uint8_t>();
+    blockLen = tilingData->ubFormer * ElemDag::MaxDtypeBytes;
   }
 
   /**
@@ -190,7 +192,8 @@ class ElementwiseSch16B {
 
     // Prepare input args
     uint8_t bufId = GetBufId<pos>(pingPong);
-    LocalTensor<TensorType> inTensor(AscendC::TPosition::VECIN, bufId * blockLen, blockLen / sizeof(TensorType));
+    LocalTensor<TensorType> inTensor = tensorPool[bufId * blockLen].template ReinterpretCast<TensorType>();
+    inTensor.SetBufferLen(blockLen / sizeof(TensorType));
     GlobalTensor<TensorType> globalTensor;
     globalTensor.SetGlobalBuffer(
         reinterpret_cast<__gm__ TensorType*>(inGm[InputOp::Pos].GetPhyAddr(offset * sizeof(TensorType))));
@@ -229,7 +232,8 @@ class ElementwiseSch16B {
 
     // Prepare input args
     uint8_t bufId = GetBufId<GetFunOutputPos<input>()>(pingPong);
-    LocalTensor<inputType> localTensor(AscendC::TPosition::VECOUT, bufId * blockLen, blockLen / sizeof(inputType));
+    LocalTensor<inputType> localTensor = tensorPool[bufId * blockLen].template ReinterpretCast<inputType>();
+    localTensor.SetBufferLen(blockLen / sizeof(inputType));
     static_assert(output::Pos < outputNums, "output Pos is not less than output number.");
     GlobalTensor<inputType> globalTensor;
     globalTensor.SetGlobalBuffer(
@@ -308,7 +312,8 @@ class ElementwiseSch16B {
         if constexpr (!isDuplicate) {
           GetTensor<TPosition::VECCALC>(bufId);
         }
-        LocalTensor<TensorType> inputTensor(AscendC::TPosition::VECCALC, bufId * blockLen, blockLen / sizeof(TensorType));
+        LocalTensor<TensorType> inputTensor = tensorPool[bufId * blockLen].template ReinterpretCast<TensorType>();
+        inputTensor.SetBufferLen(blockLen / sizeof(TensorType));
         return inputTensor;
       }
     } else {
@@ -403,7 +408,8 @@ class ElementwiseSch16B {
     // Prepare output args
     using OutputType = typename Op::template FunRetArgType<0>;
     uint8_t bufId = GetBufId<pos>(pingPong);
-    LocalTensor<OutputType> outTensor(AscendC::TPosition::VECCALC, bufId * blockLen, blockLen / sizeof(OutputType));
+    LocalTensor<OutputType> outTensor = tensorPool[bufId * blockLen].template ReinterpretCast<OutputType>();
+    outTensor.SetBufferLen(blockLen / sizeof(OutputType));
     // Set getBuf
     GetTensor<TPosition::VECCALC>(bufId);
     // Run Op
@@ -464,6 +470,8 @@ class ElementwiseSch16B {
   GlobalTensor<uint8_t> inGm[inputNums];
   GlobalTensor<uint8_t> outGm[outputNums];
   TPipe *pipePtr;
+  TBuf<TPosition::VECCALC> buf;
+  LocalTensor<uint8_t> tensorPool;
   int blockLen = 0;
 
   int64_t dim0_ = 0;
@@ -480,6 +488,7 @@ class ElementwiseSch16B {
   __tiling_data_ptr__ EleBaseTilingData16B* tilingData;
   typename ElemDag::VarType scalars;
   typename ElemDag::ScalarOpType opScalars;
+  TPipe spipe;
 };
 
 }  // namespace Base
