@@ -335,7 +335,7 @@ bool CheckTensorUnContiguous(const gert::TilingContext *ctx, size_t inputInstanc
                     continue;
                 }
                 if (validStride != stride) {
-                    OP_LOGI("Skip serialization: UnContiguous tensor, input[%zu], dim[%ld], expected=%ld, actual=%ld.",
+                    OP_LOGW("Skip serialization: UnContiguous tensor, input[%zu], dim[%ld], expected=%ld, actual=%ld.",
                             inputInstanceLoc, i, validStride, stride);
                     return true;
                 }
@@ -558,7 +558,7 @@ nlohmann::json TilingContextToJson(
 
     int32_t ret = ConstructInputOutputJson(ctx, supportInfoJsonConfig, computeNodeInfo, opJson);
     if (ret == RET_SKIP_SERIALIZATION) {
-        OP_LOGW("TilingContextToJson: skip serialization due to non-contiguous tensor.");
+        OP_LOGW("TilingContextToJson: skip serialization due to uncontiguous tensor.");
         return nullJ;
     }
     if (ret != RET_SUCCESS) {
