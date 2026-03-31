@@ -335,7 +335,7 @@ bool SkipSerialize(const gert::TilingContext *ctx, size_t irLoc)
                     continue;
                 }
                 if (validStride != stride) {
-                    OP_LOGI("Skip serialization: non-contiguous tensor, input[%zu], dim[%ld], expected=%ld, actual=%ld",
+                    OP_LOGW("Skip serialization: non-contiguous tensor, input[%zu], dim[%ld], expected=%ld, actual=%ld.",
                             irLoc, i, validStride, stride);
                     return true;
                 }
@@ -537,7 +537,7 @@ nlohmann::json TilingContextToJson(
 
     int32_t ret = ConstructInputOutputJson(ctx, supportInfoJsonConfig, computeNodeInfo, opJson);
     if (ret == RET_SKIP_SERIALIZATION) {
-        OP_LOGI("TilingContextToJson: skip serialization due to non-contiguous tensor");
+        OP_LOGW("TilingContextToJson: skip serialization due to non-contiguous tensor.");
         return nullJ;
     }
     if (ret != RET_SUCCESS) {
