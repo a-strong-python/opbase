@@ -669,15 +669,14 @@ aclnnStatus NnopbaseKernelRegister(NnopbaseExecutor *executor, NnopbaseBinInfo *
     } else {
         NNOPBASE_ASSERT_OK_RETVAL(NnopbaseAclrtBinaryLoad(executor->collecter->useCoreTypeMagic, binInfo));
     }
-
-    auto &registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-    NNOPBASE_ASSERT_NOTNULL_RETVAL(registry);
-    auto opImpl = registry->GetOpImpl(executor->opType);
-    if (opImpl != nullptr && opImpl->exception_func != nullptr) {
-        OP_LOGI("Start to register customized exception dump parse function for op: %s.", executor->opType);
-        NNOPBASE_ASSERT_OK_RETVAL(aclrtBinarySetExceptionCallback(binInfo->binHandle,
-            reinterpret_cast<aclrtOpExceptionCallback>(opImpl->exception_func), nullptr));
-        OP_LOGI("Register customized exception dump parse function for op: %s successfully.", executor->opType);
+    auto &registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(); 
+    NNOPBASE_ASSERT_NOTNULL_RETVAL(registry); 
+    auto opImpl = registry->GetOpImpl(executor->opType); 
+    if (opImpl != nullptr && opImpl->exception_func != nullptr) { 
+        OP_LOGI("Start to register customized exception dump parse function for op: %s.", executor->opType); 
+        NNOPBASE_ASSERT_OK_RETVAL(aclrtBinarySetExceptionCallback(binInfo->binHandle, 
+            reinterpret_cast<aclrtOpExceptionCallback>(opImpl->exception_func), nullptr)); 
+        OP_LOGI("Register customized exception dump parse function for op: %s successfully.", executor->opType); 
     }
     if (binInfo->initValues.size() > 0U) {
         NNOPBASE_ASSERT_OK_RETVAL(SetTensorDataSizeToInitValue(executor));
@@ -886,7 +885,8 @@ aclnnStatus NnopbaseExecutorCheckSocVersionAndParam(NnopbaseExecutor *executor)
     CHECK_COND((NnopbaseGetSupportInfo(executor, supportList) == OK), ACLNN_ERR_INNER_FIND_KERNEL_ERROR,
                "Check soc version failed!");
     if (ParamCheck(executor, supportList)) {
-        OP_LOGE(ACLNN_ERR_INNER_FIND_KERNEL_ERROR, "The binary bin not found!");
+        OP_LOGE(ACLNN_ERR_INNER_FIND_KERNEL_ERROR, "The binary bin not found! "
+        "Probably because inputs do not match simplifiedKey in json or kernel package is not properly installed.");
         return ACLNN_ERR_INNER_FIND_KERNEL_ERROR;
     } else {
         return NnopbasePrintSupportInfo(executor, supportList);
