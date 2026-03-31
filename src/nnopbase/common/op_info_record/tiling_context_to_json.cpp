@@ -312,7 +312,7 @@ nlohmann::json TransOutputInstanceToJson(const gert::TilingContext *ctx, size_t 
     return nullptr;
 }
 
-bool SkipSerialize(const gert::TilingContext *ctx, size_t inputInstanceLoc)
+bool CheckTensorUnContiguous(const gert::TilingContext *ctx, size_t inputInstanceLoc)
 {
     bool isView = ctx->InputIsView(inputInstanceLoc);
     if (isView) {
@@ -335,7 +335,7 @@ bool SkipSerialize(const gert::TilingContext *ctx, size_t inputInstanceLoc)
                     continue;
                 }
                 if (validStride != stride) {
-                    OP_LOGI("Skip serialization: non-contiguous tensor, input[%zu], dim[%ld], expected=%ld, actual=%ld.",
+                    OP_LOGI("Skip serialization: UnContiguous tensor, input[%zu], dim[%ld], expected=%ld, actual=%ld.",
                             inputInstanceLoc, i, validStride, stride);
                     return true;
                 }
@@ -345,6 +345,27 @@ bool SkipSerialize(const gert::TilingContext *ctx, size_t inputInstanceLoc)
         }
     }
     return false; 
+}
+
+int32_t CheckInputSkipSerialize(const gert::TilingContext *ctx,
+    const gert::ComputeNodeInfo *computeNodeInfo, size_t irLoc, size_t inputInstanceLoc)
+{
+    const auto socVersion = op::GetCurrentPlatformInfo().GetSocVersion();
+    if (socVersion != op::SocVersion::ASCEND950) {
+        return RET_SUCCESS;
+    }
+    const auto inputInstanceInfo = computeNodeInfo->GetInputInstanceInfo(irLoc);
+    if (inputInstanceInfo == nullptr) {
+        return RET_SUCCESS;
+    }
+    size_t instanceNum = inputInstanceInfo->GetInstanceNum();
+    size_t startLoc = inputInstanceLoc - instanceNum;
+    for (size_t instIdx = 0; instIdx < instanceNum; instIdx++) {
+        if (CheckTensorUnContiguous(ctx, startLoc + instIdx)) {
+            return RET_SKIP_SERIALIZATION;
+        }
+    }
+    return RET_SUCCESS;
 }
 
 int32_t ConstructInputOutputJson(const gert::TilingContext *ctx, const nlohmann::json &supportInfoJsonConfig,
@@ -364,17 +385,9 @@ int32_t ConstructInputOutputJson(const gert::TilingContext *ctx, const nlohmann:
             ctx, inputInstanceLoc, irLoc, inputIr[irLoc].first, inputIr[irLoc].second);
         
         if (!tmpJ.is_null()) {
-            const auto socVersion = op::GetCurrentPlatformInfo().GetSocVersion();
-            const auto inputInstanceInfo = computeNodeInfo->GetInputInstanceInfo(irLoc);
-            if (socVersion == op::SocVersion::ASCEND950 && inputInstanceInfo != nullptr) {
-                size_t instanceNum = inputInstanceInfo->GetInstanceNum();
-                size_t startLoc = inputInstanceLoc - instanceNum;
-                
-                for (size_t instIdx = 0; instIdx < instanceNum; instIdx++) {
-                    if (SkipSerialize(ctx, startLoc + instIdx)) {
-                        return RET_SKIP_SERIALIZATION;
-                    }
-                }
+            int32_t ret = CheckInputSkipSerialize(ctx, computeNodeInfo, irLoc, inputInstanceLoc);
+            if (ret == RET_SKIP_SERIALIZATION) {
+                return ret;
             }
             
             if (opImplFunc->IsInputDataDependency(irLoc) && inputInstanceLoc >= 1) {
