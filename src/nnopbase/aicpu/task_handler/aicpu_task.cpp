@@ -343,6 +343,7 @@ aclnnStatus CreatAicpuKernelLauncher(uint32_t opType, op::internal::AicpuTaskSpa
     executor->AddToKernelLauncherList(launcher);
     op::internal::BuildGraph(executor->GetGraph(), opType, *args->GetOpArg(op::OP_INPUT_ARG),
                              *args->GetOpArg(op::OP_OUTPUT_ARG), *args->GetOpArg(op::OP_WORKSPACE_ARG));
+    std::cout << "CreatAicpuKernelLauncher launcher is: " << launcher << ", opType is: " << opType << std::endl;
     return ACLNN_SUCCESS;
 }
 } // namespace internal

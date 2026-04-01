@@ -158,6 +158,8 @@ void OpExecutorImpl::SetGraph(void *graph)
 
 aclnnStatus OpExecutorImpl::SetRepeatable(const op::FVector<op::KernelLauncher *> &launchers)
 {
+    int count = 0;
+    std::cout << "count is" << count << std::endl;
     std::cout << "111111111111111111111111111111111111111111" << std::endl;
     OP_CHECK((repeatMode_ != RepeatMode::Unrepeatable),
              OP_LOGW("unrepeatable executor, find keyword MarkOpCacheInvalid in log."),
@@ -182,6 +184,8 @@ aclnnStatus OpExecutorImpl::SetRepeatable(const op::FVector<op::KernelLauncher *
         relation[tensorRelation_[i + 1]->GetStorage()] = tensorRelation_[i]->GetStorage();
     }
     for (op::KernelLauncher *launcher : launchers) {
+        std::cout << "current launcher is: " << launcher <<", count is: "<< count << std::endl;
+        count++;
         if (!launcher->CheckRepeatable(relation, cachedStorageList_)) {
             std::cout << "444444444444444444444444444444444444444" << std::endl;
             return ACLNN_ERR_INNER;
@@ -1539,6 +1543,7 @@ aclnnStatus CreatAiCoreKernelLauncher([[maybe_unused]] const char *l0Name, uint3
             *args->GetOpArg(op::OP_WORKSPACE_ARG),
             *args->GetOpArg(op::OP_OUTSHAPE_ARG));
     }
+    std::cout << "CreatAiCoreKernelLauncher launch. launch is: " << launcher << ", l0Name" << l0Name << ", opType is: " << opType << std::endl;
     return addToLaunchRet;
 }
 void CreatDSAKernelLauncher([[maybe_unused]] const char *l0Name, uint32_t opType, DSA_TASK_TYPE dsaTask,
