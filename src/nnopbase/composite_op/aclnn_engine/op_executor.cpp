@@ -1589,6 +1589,7 @@ void CreatDSAKernelLauncher([[maybe_unused]] const char *l0Name, uint32_t opType
         }
     }
     executor->AddToKernelLauncherList(launcher);
+    std::cout << "CreatDSAKernelLauncher, launcher is: " << launcher << ", l0Name is: " << l0Name << ", opType is: " << opType << std::endl;
     executor->AbandonCache(true);
 
     op::internal::BuildGraph(executor->GetGraph(),
