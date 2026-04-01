@@ -1516,6 +1516,7 @@ aclnnStatus CreatAiCoreKernelLauncher([[maybe_unused]] const char *l0Name, uint3
     aclnnStatus addToLaunchRet = ACLNN_SUCCESS;
     if (args->ContainsOpArgType(op::OP_WORKSPACE_ARG)) {
         auto *launcher = new op::AiCoreKernelLauncher{opType, op::AI_CORE, profilingInfoId, executor, args};
+        std::cout << "CreatAiCoreKernelLauncher launch. launch is: " << launcher
         executor->AddToKernelLauncherList(launcher);
         op::internal::BuildGraph(executor->GetGraph(),
             opType,
@@ -1536,6 +1537,7 @@ aclnnStatus CreatAiCoreKernelLauncher([[maybe_unused]] const char *l0Name, uint3
         launcher->SaveLaunchCtx(std::move(op::internal::GetLauncherCtx()));
 
         executor->AddToKernelLauncherList(launcher);
+        std::cout << "CreatAiCoreKernelLauncher launch. launch is: " << launcher
         op::internal::BuildGraph(executor->GetGraph(),
             opType,
             *args->GetOpArg(op::OP_INPUT_ARG),
@@ -1543,7 +1545,7 @@ aclnnStatus CreatAiCoreKernelLauncher([[maybe_unused]] const char *l0Name, uint3
             *args->GetOpArg(op::OP_WORKSPACE_ARG),
             *args->GetOpArg(op::OP_OUTSHAPE_ARG));
     }
-    std::cout << "CreatAiCoreKernelLauncher launch. launch is: " << launcher << ", l0Name" << l0Name << ", opType is: " << opType << std::endl;
+    std::cout << ", l0Name" << l0Name << ", opType is: " << opType << std::endl;
     return addToLaunchRet;
 }
 void CreatDSAKernelLauncher([[maybe_unused]] const char *l0Name, uint32_t opType, DSA_TASK_TYPE dsaTask,
