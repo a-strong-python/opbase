@@ -158,13 +158,17 @@ void OpExecutorImpl::SetGraph(void *graph)
 
 aclnnStatus OpExecutorImpl::SetRepeatable(const op::FVector<op::KernelLauncher *> &launchers)
 {
+    std::cout << "111111111111111111111111111111111111111111" << std::endl;
     OP_CHECK((repeatMode_ != RepeatMode::Unrepeatable),
              OP_LOGW("unrepeatable executor, find keyword MarkOpCacheInvalid in log."),
              return ACLNN_ERR_INNER;);
+
+    std::cout << "2222222222222222222222222222222222222222222" << std::endl;
     OP_CHECK((hugeMemPoolIndex_ == op::kInvalidHugeMemIndexId),
              OP_LOGW("cant set executor repeatable when use huge page mem."),
              return ACLNN_ERR_INNER;);
 
+    std::cout << "33333333333333333333333333333333333333333333" << std::endl;
     OP_CHECK((tensorRelation_.size() % K_PAIR_STORAGE_RELATION == 0),
              OP_LOGW("size if tensor relation must be pair of tensor"),
              return ACLNN_ERR_INNER;);
@@ -179,6 +183,7 @@ aclnnStatus OpExecutorImpl::SetRepeatable(const op::FVector<op::KernelLauncher *
     }
     for (op::KernelLauncher *launcher : launchers) {
         if (!launcher->CheckRepeatable(relation, cachedStorageList_)) {
+            std::cout << "444444444444444444444444444444444444444" << std::endl;
             return ACLNN_ERR_INNER;
         }
     }
