@@ -57,6 +57,7 @@ public:
     bool CheckRepeatable([[maybe_unused]] const std::unordered_map<const aclStorage *, const aclStorage *> &relation,
         [[maybe_unused]] const std::vector<const aclStorage *> &oriStorage) override
     {
+        std::cout << "aicpu_kernel_launcher.h::CheckRepeatable" << std::endl;
         LauncherRepeatableChecker checker(relation, oriStorage);
         return checker.CheckLauncherRepeatable(args_);
     }

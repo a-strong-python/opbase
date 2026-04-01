@@ -556,6 +556,7 @@ public:
     bool CheckRepeatable([[maybe_unused]] const std::unordered_map<const aclStorage *, const aclStorage *> &relation,
         [[maybe_unused]] const std::vector<const aclStorage *> &oriStorage) override
     {
+        std::cout << "dsa_task.h::CheckRepeatable" << std::endl;
         return false;
     }
 

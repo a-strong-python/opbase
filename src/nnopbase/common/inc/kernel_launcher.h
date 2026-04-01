@@ -230,7 +230,7 @@ public:
     bool CheckRepeatable(const std::unordered_map<const aclStorage *, const aclStorage *> &relation,
         const std::vector<const aclStorage *> &oriStorage) override
     {
-        std::cout << "66666666666666666666666666666666" << std::endl;
+        std::cout << "kernel_launcher.h::CheckRepeatable" << std::endl;
         LauncherRepeatableChecker checker(relation, oriStorage);
         return checker.CheckLauncherRepeatable(args_);
     }
