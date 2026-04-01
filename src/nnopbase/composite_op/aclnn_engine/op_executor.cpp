@@ -1537,7 +1537,7 @@ aclnnStatus CreatAiCoreKernelLauncher([[maybe_unused]] const char *l0Name, uint3
         launcher->SaveLaunchCtx(std::move(op::internal::GetLauncherCtx()));
 
         executor->AddToKernelLauncherList(launcher);
-        std::cout << "CreatAiCoreKernelLauncher launch. launch is: " << launcher
+        std::cout << "CreatAiCoreKernelLauncher launch. launch is: " << launcher;
         op::internal::BuildGraph(executor->GetGraph(),
             opType,
             *args->GetOpArg(op::OP_INPUT_ARG),
