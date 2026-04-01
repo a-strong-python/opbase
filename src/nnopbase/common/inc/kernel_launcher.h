@@ -22,7 +22,7 @@
 #include "opdev/op_log.h"
 #include "aclnn_engine/launcher_ctx.h"
 #include "bridge_dfx.h"
-
+#include <iostream>
 namespace op {
 
 class KernelLauncher : public op::Object {
