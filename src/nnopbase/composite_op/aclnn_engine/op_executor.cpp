@@ -1285,6 +1285,7 @@ void aclOpExecutor::AddToKernelLauncherList(op::KernelLauncher *obj)
 
 bool aclOpExecutor::CheckLauncherRepeatable()
 {
+    std::cout << "5555555555555555555555555555" << std::endl;
     std::unordered_map<const aclStorage *, const aclStorage *> relation;
     std::vector<const aclStorage *> oriStorage;
     for (op::KernelLauncher *launcher : kernelLaunchObjList_) {

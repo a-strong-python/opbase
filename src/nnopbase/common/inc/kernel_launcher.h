@@ -115,23 +115,33 @@ public:
 
     bool CheckLauncherRepeatable(OpArgContext *args)
     {
+        std::cout << "canRepeatable_ is: " << canRepeatable_ << std::endl;
+        std::cout << "77777777777777777777777777777777777777" << std::endl;
         if (args->ContainsOpArgType(OpArgDef::OP_INPUT_ARG)) {
             args->GetOpArg(OpArgDef::OP_INPUT_ARG)->VisitByNoReturn([this]([[maybe_unused]] size_t idx, OpArg &elem) {
                 this->CheckLaunchArg(elem);
             });
         }
+        std::cout << "canRepeatable_ is: " << canRepeatable_ << std::endl;
+        std::cout << "888888888888888888888888888888888888" << std::endl;
         if (args->ContainsOpArgType(OpArgDef::OP_OUTPUT_ARG)) {
             args->GetOpArg(OpArgDef::OP_OUTPUT_ARG)->VisitByNoReturn([this]([[maybe_unused]] size_t idx, OpArg &elem) {
                 this->CheckLaunchArg(elem);
             });
         }
+        std::cout << "canRepeatable_ is: " << canRepeatable_ << std::endl;
+        std::cout << "99999999999999999999999999999999999999" << std::endl;
         if (args->ContainsOpArgType(OpArgDef::OP_OUTSHAPE_ARG)) {
             return false;
         }
+        std::cout << "canRepeatable_ is: " << canRepeatable_ << std::endl;
+        std::cout << "10101010101010101010101010101001010101010" << std::endl;
         if (args->ContainsOpArgType(OpArgDef::OP_WORKSPACE_ARG)) {
             args->GetOpArg(OpArgDef::OP_WORKSPACE_ARG)
                 ->VisitByNoReturn([this]([[maybe_unused]] size_t idx, OpArg &elem) { this->CheckLaunchArg(elem); });
         }
+        std::cout << "canRepeatable_ is: " << canRepeatable_ << std::endl;
+        std:cout << "12121212121212121212121212121212121212121212" << std::endl;
         return canRepeatable_;
     }
 
@@ -220,6 +230,7 @@ public:
     bool CheckRepeatable(const std::unordered_map<const aclStorage *, const aclStorage *> &relation,
         const std::vector<const aclStorage *> &oriStorage) override
     {
+        std::cout << "66666666666666666666666666666666" << std::endl;
         LauncherRepeatableChecker checker(relation, oriStorage);
         return checker.CheckLauncherRepeatable(args_);
     }
