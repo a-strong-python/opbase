@@ -141,7 +141,7 @@ public:
                 ->VisitByNoReturn([this]([[maybe_unused]] size_t idx, OpArg &elem) { this->CheckLaunchArg(elem); });
         }
         std::cout << "canRepeatable_ is: " << canRepeatable_ << std::endl;
-        std:cout << "12121212121212121212121212121212121212121212" << std::endl;
+        std::cout << "12121212121212121212121212121212121212121212" << std::endl;
         return canRepeatable_;
     }
 
