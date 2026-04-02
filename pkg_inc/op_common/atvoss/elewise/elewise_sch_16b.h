@@ -55,9 +55,6 @@ class ElementwiseSch16B {
     static_assert(inputNums + outputNums == sizeof...(Args),
                   "ElementwiseSch16B.Init args num should match DAG holders.");
     InitInputArgs<0>(args...);  // 调用入参分析,input,output
-    RUN_LOG("BufferNum: %d, Mte2Num: %d, Mte3Num: %d, BufLevel: %d",
-            ElemDag::BufferNum, ElemDag::Mte2Num,
-            ElemDag::Mte3Num, ElemDag::BufLevel);
     blockLen = ubFormer_ * ElemDag::MaxDtypeBytes;
   }
 
@@ -437,8 +434,6 @@ class ElementwiseSch16B {
     // Run current func
     using Op = typename ElemDag::FunList::template At<pos>;
     using Func = typename Op::Fun;
-    RUN_LOG("RUN.Func[%s]: ArgsSize: %ld, PingPong:%ld, GmOffset:%ld, TileLength:%ld\n", PRINT_TYPE(Func),
-            Op::Args::Size, pingPong, offset, tileLength);
     if constexpr (__aux::IsSameTemplateType<Func, Vec::CopyIn>::Value) {
       CopyIn<Op, pos>(offset, tileLength, pingPong);
     } else if constexpr (__aux::IsSameTemplateType<Func, Vec::CopyOut>::Value) {
