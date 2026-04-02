@@ -29,7 +29,7 @@ namespace Base {
 template <uint64_t schMode, class ElemDag>
 class ElementwiseSch16B {
  public:
-  __aicore__ inline explicit ElementwiseSch16B(__tiling_data_ptr__ EleBaseTilingData16B* baseTilingData) {
+  __aicore__ inline explicit ElementwiseSch16B(const EleBaseTilingData16B* baseTilingData) {
     tilingData = baseTilingData;
 
     dim0_ = tilingData->dim0;
@@ -477,7 +477,7 @@ class ElementwiseSch16B {
   int64_t ubTailOfFormerBlock_ = 0;
   int64_t ubTailOfTailBlock_ = 0;
 
-  __tiling_data_ptr__ EleBaseTilingData16B* tilingData;
+  const EleBaseTilingData16B* tilingData;
   typename ElemDag::VarType scalars;
   typename ElemDag::ScalarOpType opScalars;
 };
